@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GAME_CONFIG } from "../config/gameConfig";
+import { TEST_GAME_CONFIG } from "./fixtures/testGameConfig";
 import { buildCsvString, escapeCsvCell } from "../export/csvExport";
 import type { MatchRecord } from "../types/match";
 
@@ -9,7 +9,7 @@ describe("csvExport", () => {
     expect(escapeCsvCell('fast, "strong" bot')).toBe('"fast, ""strong"" bot"');
   });
 
-  it("builds CSV headers from GAME_CONFIG and escapes notes", () => {
+  it("builds CSV headers from GameConfig and escapes notes", () => {
     const records: MatchRecord[] = [
       {
         schemaVersion: "v1",
@@ -29,7 +29,7 @@ describe("csvExport", () => {
       },
     ];
 
-    const csv = buildCsvString(records, GAME_CONFIG);
+    const csv = buildCsvString(records, TEST_GAME_CONFIG);
     const lines = csv.split("\r\n");
 
     expect(lines).toHaveLength(2);

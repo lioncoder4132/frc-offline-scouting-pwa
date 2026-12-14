@@ -1,4 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../config/gameConfig", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../config/gameConfig")>();
+  const { TEST_GAME_CONFIG } = await import("./fixtures/testGameConfig");
+  return {
+    ...actual,
+    GAME_CONFIG: TEST_GAME_CONFIG,
+    createDefaultPointWeights: (config = TEST_GAME_CONFIG) =>
+      actual.createDefaultPointWeights(config),
+    createDefaultFields: (config = TEST_GAME_CONFIG) =>
+      actual.createDefaultFields(config),
+    getFieldsByPhase: (
+      phase: Parameters<typeof actual.getFieldsByPhase>[0],
+      config = TEST_GAME_CONFIG,
+    ) => actual.getFieldsByPhase(phase, config),
+  };
+});
+
 import { createInitialMasterState, persistingMasterReducer } from "../state/masterStore";
 
 const WIRE_1 = "v1|2027va_qm14_122|Alex|14|122|R|1|2|4|Level2|Fast cycle";

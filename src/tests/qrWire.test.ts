@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GAME_CONFIG } from "../config/gameConfig";
+import { TEST_GAME_CONFIG } from "./fixtures/testGameConfig";
 import {
   areRecordsDataEqual,
   diffMatchRecords,
@@ -33,13 +33,13 @@ function makeSampleRecord(overrides: Partial<MatchRecord> = {}): MatchRecord {
 describe("qrWire protocol", () => {
   it("serializes and parses a MatchRecord round-trip faithfully", () => {
     const record = makeSampleRecord();
-    const wire = serializeMatchToWire(record, GAME_CONFIG);
+    const wire = serializeMatchToWire(record, TEST_GAME_CONFIG);
 
     expect(wire).toBe(
       "v1|2027va_qm14_122|Alex|14|122|R|1|2|4|Level2|Fast cycle time, weak defense",
     );
 
-    const parsed = parseWireToMatch(wire, GAME_CONFIG);
+    const parsed = parseWireToMatch(wire, TEST_GAME_CONFIG);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
@@ -66,10 +66,10 @@ describe("qrWire protocol", () => {
       scouterName: "A|B",
       notes: "Great intake | fast\nclimb",
     });
-    const wire = serializeMatchToWire(record, GAME_CONFIG);
+    const wire = serializeMatchToWire(record, TEST_GAME_CONFIG);
     expect(wire.split("|")).toHaveLength(11);
 
-    const parsed = parseWireToMatch(wire, GAME_CONFIG);
+    const parsed = parseWireToMatch(wire, TEST_GAME_CONFIG);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.record.scouterName).toBe("A B");
@@ -78,23 +78,32 @@ describe("qrWire protocol", () => {
   });
 
   it("rejects mismatched schemaVersion, wrong segment count, and invalid values", () => {
-    expect(parseWireToMatch("")).toEqual({ ok: false, error: "Empty QR payload." });
+    expect(parseWireToMatch("", TEST_GAME_CONFIG)).toEqual({
+      ok: false,
+      error: "Empty QR payload.",
+    });
 
     const wrongVersion = parseWireToMatch(
       "v2|2027va_qm14_122|Alex|14|122|R|1|2|4|Level2|notes",
+      TEST_GAME_CONFIG,
     );
     expect(wrongVersion.ok).toBe(false);
 
-    const badSegmentCount = parseWireToMatch("v1|2027va_qm14_122|Alex|14");
+    const badSegmentCount = parseWireToMatch(
+      "v1|2027va_qm14_122|Alex|14",
+      TEST_GAME_CONFIG,
+    );
     expect(badSegmentCount.ok).toBe(false);
 
     const badAlliance = parseWireToMatch(
       "v1|2027va_qm14_122|Alex|14|122|G|1|2|4|Level2|notes",
+      TEST_GAME_CONFIG,
     );
     expect(badAlliance.ok).toBe(false);
 
     const badSelect = parseWireToMatch(
       "v1|2027va_qm14_122|Alex|14|122|R|1|2|4|Level99|notes",
+      TEST_GAME_CONFIG,
     );
     expect(badSelect.ok).toBe(false);
   });
@@ -102,7 +111,7 @@ describe("qrWire protocol", () => {
   it("compares data equality ignoring updatedAt and produces accurate field diffs", () => {
     const a = makeSampleRecord({ updatedAt: 100 });
     const b = makeSampleRecord({ updatedAt: 999999 });
-    expect(areRecordsDataEqual(a, b, GAME_CONFIG)).toBe(true);
+    expect(areRecordsDataEqual(a, b, TEST_GAME_CONFIG)).toBe(true);
 
     const modified = makeSampleRecord({
       fields: {
@@ -114,8 +123,8 @@ describe("qrWire protocol", () => {
       notes: "Updated note",
     });
 
-    expect(areRecordsDataEqual(a, modified, GAME_CONFIG)).toBe(false);
-    const diffs = diffMatchRecords(a, modified, GAME_CONFIG);
+    expect(areRecordsDataEqual(a, modified, TEST_GAME_CONFIG)).toBe(false);
+    const diffs = diffMatchRecords(a, modified, TEST_GAME_CONFIG);
     expect(diffs.map((d) => d.fieldId)).toEqual([
       "autoClimb",
       "teleopFuelInHub",

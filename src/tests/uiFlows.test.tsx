@@ -1,6 +1,24 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../config/gameConfig", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../config/gameConfig")>();
+  const { TEST_GAME_CONFIG } = await import("./fixtures/testGameConfig");
+  return {
+    ...actual,
+    GAME_CONFIG: TEST_GAME_CONFIG,
+    createDefaultPointWeights: (config = TEST_GAME_CONFIG) =>
+      actual.createDefaultPointWeights(config),
+    createDefaultFields: (config = TEST_GAME_CONFIG) =>
+      actual.createDefaultFields(config),
+    getFieldsByPhase: (
+      phase: Parameters<typeof actual.getFieldsByPhase>[0],
+      config = TEST_GAME_CONFIG,
+    ) => actual.getFieldsByPhase(phase, config),
+  };
+});
+
 import App from "../App";
 
 describe("Scouter and Master UI integration flows", () => {

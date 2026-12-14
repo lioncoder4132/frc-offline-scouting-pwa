@@ -4,7 +4,8 @@ import {
   computeMatchScore,
   computeTeamStats,
 } from "../analytics/teamStats";
-import { GAME_CONFIG, createDefaultPointWeights } from "../config/gameConfig";
+import { createDefaultPointWeights } from "../config/gameConfig";
+import { TEST_GAME_CONFIG } from "./fixtures/testGameConfig";
 import type { MatchRecord } from "../types/match";
 
 function makeRecord(
@@ -36,11 +37,11 @@ function makeRecord(
 
 describe("teamStats offline analytics engine", () => {
   it("computes phase and total match scores using default and custom point weights", () => {
-    const weights = createDefaultPointWeights(GAME_CONFIG);
+    const weights = createDefaultPointWeights(TEST_GAME_CONFIG);
     const rec = makeRecord(1, 122, true, 2, 5, "Level2");
 
     // Default weights: autoClimb(6) + 2*4(8) = 14 auto; 5*2 = 10 teleop; Level2 = 6 endgame => 30 total
-    expect(computeMatchScore(rec, weights, GAME_CONFIG)).toEqual({
+    expect(computeMatchScore(rec, weights, TEST_GAME_CONFIG)).toEqual({
       auto: 14,
       teleop: 10,
       endgame: 6,
@@ -52,7 +53,7 @@ describe("teamStats offline analytics engine", () => {
       teleopFuelInHub: 3,
       endgameLevel: { None: 0, Level1: 1, Level2: 10, Level3: 15 },
     };
-    expect(computeMatchScore(rec, customWeights, GAME_CONFIG)).toEqual({
+    expect(computeMatchScore(rec, customWeights, TEST_GAME_CONFIG)).toEqual({
       auto: 14,
       teleop: 15,
       endgame: 10,
@@ -61,14 +62,14 @@ describe("teamStats offline analytics engine", () => {
   });
 
   it("aggregates team averages, max/min, boolean %, and chronological match points", () => {
-    const weights = createDefaultPointWeights(GAME_CONFIG);
+    const weights = createDefaultPointWeights(TEST_GAME_CONFIG);
     const records = [
       makeRecord(8, 122, true, 2, 4, "Level2", "Solid match 8"),
       makeRecord(2, 122, false, 1, 2, "Level1", "Slow start"),
       makeRecord(4, 254, true, 3, 6, "Level3", "Fast cycle"),
     ];
 
-    const summaries = computeTeamStats(records, weights, GAME_CONFIG);
+    const summaries = computeTeamStats(records, weights, TEST_GAME_CONFIG);
     expect(summaries).toHaveLength(2);
     // Team 254: 6 + 12 = 18 auto, 12 teleop, 12 endgame => 42
     expect(summaries[0]?.teamNumber).toBe(254);
@@ -97,7 +98,7 @@ describe("teamStats offline analytics engine", () => {
   });
 
   it("computes 3-team alliance projection while deduplicating repeated team slots", () => {
-    const weights = createDefaultPointWeights(GAME_CONFIG);
+    const weights = createDefaultPointWeights(TEST_GAME_CONFIG);
     const summaries = computeTeamStats(
       [
         makeRecord(1, 122, true, 2, 4, "Level2"), // 14 / 8 / 6 => 28
@@ -105,7 +106,7 @@ describe("teamStats offline analytics engine", () => {
         makeRecord(1, 1678, false, 1, 5, "Level1"), // 4 / 10 / 2 => 16
       ],
       weights,
-      GAME_CONFIG,
+      TEST_GAME_CONFIG,
     );
 
     const projection = computeAllianceProjection([122, 254, 1678], summaries);
