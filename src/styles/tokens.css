@@ -1,0 +1,96 @@
+:root {
+  --bg-app: #09090b;
+  --bg-surface: #111114;
+  --bg-card: #18181c;
+  --bg-elevated: #222228;
+  --border-subtle: #24242b;
+  --border-strong: #383842;
+
+  --text-primary: #f4f4f6;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --red-alliance: #dc2626;
+  --red-alliance-bright: #ef4444;
+  --red-alliance-soft: rgba(220, 38, 38, 0.14);
+  --red-alliance-border: #991b1b;
+
+  --blue-alliance: #2563eb;
+  --blue-alliance-bright: #3b82f6;
+  --blue-alliance-soft: rgba(37, 99, 235, 0.14);
+  --blue-alliance-border: #1d4ed8;
+
+  --signal-auto: #38bdf8;
+  --signal-teleop: #f59e0b;
+  --signal-endgame: #a855f7;
+
+  --signal-ok: #10b981;
+  --signal-ok-soft: rgba(16, 185, 129, 0.14);
+  --signal-warn: #eab308;
+  --signal-warn-soft: rgba(234, 179, 8, 0.14);
+  --signal-err: #ef4444;
+  --signal-err-soft: rgba(239, 68, 68, 0.14);
+
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+
+  --tap-min-height: 68px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  overscroll-behavior-y: contain;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+input[type="file"] {
+  max-width: 100%;
+  width: 100%;
+}
+
+button {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--signal-teleop);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

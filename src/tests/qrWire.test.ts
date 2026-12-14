@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { GAME_CONFIG } from "../config/gameConfig";
+import {
+  areRecordsDataEqual,
+  diffMatchRecords,
+  parseWireToMatch,
+  sanitizeLiveInput,
+  sanitizeWireText,
+  serializeMatchToWire,
+} from "../protocol/qrWire";
+import type { MatchRecord } from "../types/match";
+
+function makeSampleRecord(overrides: Partial<MatchRecord> = {}): MatchRecord {
+  return {
+    schemaVersion: "v1",
+    matchKey: "2027va_qm14_122",
+    scouterName: "Alex",
+    matchNumber: 14,
+    teamNumber: 122,
+    alliance: "R",
+    fields: {
+      autoClimb: true,
+      autoFuelInHub: 2,
+      teleopFuelInHub: 4,
+      endgameLevel: "Level2",
+    },
+    notes: "Fast cycle time, weak defense",
+    updatedAt: 1700000000000,
+    ...overrides,
+  };
+}
+
+describe("qrWire protocol", () => {
+  it("serializes and parses a MatchRecord round-trip faithfully", () => {
+    const record = makeSampleRecord();
+    const wire = serializeMatchToWire(record, GAME_CONFIG);
+
+    expect(wire).toBe(
+      "v1|2027va_qm14_122|Alex|14|122|R|1|2|4|Level2|Fast cycle time, weak defense",
+    );
+
+    const parsed = parseWireToMatch(wire, GAME_CONFIG);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.record.schemaVersion).toBe("v1");
+    expect(parsed.record.matchKey).toBe("2027va_qm14_122");
+    expect(parsed.record.scouterName).toBe("Alex");
+    expect(parsed.record.matchNumber).toBe(14);
+    expect(parsed.record.teamNumber).toBe(122);
+    expect(parsed.record.alliance).toBe("R");
+    expect(parsed.record.fields).toEqual({
+      autoClimb: true,
+      autoFuelInHub: 2,
+      teleopFuelInHub: 4,
+      endgameLevel: "Level2",
+    });
+    expect(parsed.record.notes).toBe("Fast cycle time, weak defense");
+  });
+
+  it("strips pipe characters and newlines from notes and scouterName", () => {
+    expect(sanitizeLiveInput("fast|bot\nline2")).toBe("fast bot line2");
+    expect(sanitizeWireText("  fast|bot\r\nline2  ")).toBe("fast bot line2");
+
+    const record = makeSampleRecord({
+      scouterName: "A|B",
+      notes: "Great intake | fast\nclimb",
+    });
+    const wire = serializeMatchToWire(record, GAME_CONFIG);
+    expect(wire.split("|")).toHaveLength(11);
+
+    const parsed = parseWireToMatch(wire, GAME_CONFIG);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.record.scouterName).toBe("A B");
+      expect(parsed.record.notes).toBe("Great intake   fast climb");
+    }
+  });
+
+  it("rejects mismatched schemaVersion, wrong segment count, and invalid values", () => {
+    expect(parseWireToMatch("")).toEqual({ ok: false, error: "Empty QR payload." });
+
+    const wrongVersion = parseWireToMatch(
+      "v2|2027va_qm14_122|Alex|14|122|R|1|2|4|Level2|notes",
+    );
+    expect(wrongVersion.ok).toBe(false);
+
+    const badSegmentCount = parseWireToMatch("v1|2027va_qm14_122|Alex|14");
+    expect(badSegmentCount.ok).toBe(false);
+
+    const badAlliance = parseWireToMatch(
+      "v1|2027va_qm14_122|Alex|14|122|G|1|2|4|Level2|notes",
+    );
+    expect(badAlliance.ok).toBe(false);
+
+    const badSelect = parseWireToMatch(
+      "v1|2027va_qm14_122|Alex|14|122|R|1|2|4|Level99|notes",
+    );
+    expect(badSelect.ok).toBe(false);
+  });
+
+  it("compares data equality ignoring updatedAt and produces accurate field diffs", () => {
+    const a = makeSampleRecord({ updatedAt: 100 });
+    const b = makeSampleRecord({ updatedAt: 999999 });
+    expect(areRecordsDataEqual(a, b, GAME_CONFIG)).toBe(true);
+
+    const modified = makeSampleRecord({
+      fields: {
+        autoClimb: false,
+        autoFuelInHub: 2,
+        teleopFuelInHub: 6,
+        endgameLevel: "Level3",
+      },
+      notes: "Updated note",
+    });
+
+    expect(areRecordsDataEqual(a, modified, GAME_CONFIG)).toBe(false);
+    const diffs = diffMatchRecords(a, modified, GAME_CONFIG);
+    expect(diffs.map((d) => d.fieldId)).toEqual([
+      "autoClimb",
+      "teleopFuelInHub",
+      "endgameLevel",
+      "notes",
+    ]);
+  });
+});
