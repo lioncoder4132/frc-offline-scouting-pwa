@@ -31,7 +31,7 @@ export const GAME_CONFIG: GameConfig = {
       label: "Auto Climb",
       type: "boolean",
       defaultValue: false,
-      pointsWhenTrue: 6,
+      pointsWhenTrue: 15,
     },
     {
       id: "autoFuelInHub",
@@ -40,7 +40,7 @@ export const GAME_CONFIG: GameConfig = {
       type: "counter",
       defaultValue: 0,
       min: 0,
-      pointsPerUnit: 4,
+      pointsPerUnit: 1,
     },
     {
       id: "teleopFuelInHub",
@@ -49,7 +49,7 @@ export const GAME_CONFIG: GameConfig = {
       type: "counter",
       defaultValue: 0,
       min: 0,
-      pointsPerUnit: 2,
+      pointsPerUnit: 1,
     },
     {
       id: "endgameLevel",
@@ -60,9 +60,9 @@ export const GAME_CONFIG: GameConfig = {
       options: ["None", "Level1", "Level2", "Level3"],
       optionPoints: {
         None: 0,
-        Level1: 2,
-        Level2: 6,
-        Level3: 12,
+        Level1: 10,
+        Level2: 20,
+        Level3: 30,
       },
     },
   ],
