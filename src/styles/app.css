@@ -631,6 +631,7 @@
 
 .master-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 4px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -639,7 +640,6 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
 }
 
 .master-tab-btn {
@@ -1086,6 +1086,10 @@
   gap: 14px;
   max-height: 90dvh;
   overflow-y: auto;
+}
+
+.modal-card > * {
+  flex-shrink: 0;
 }
 
 .diff-table {
