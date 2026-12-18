@@ -431,7 +431,12 @@ export function SchemaManagerModal({
               Each schema keeps its own isolated matches, history, and point weights.
             </p>
           </div>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+            onClick={onClose}
+          >
             Close ✕
           </button>
         </div>
@@ -444,7 +449,7 @@ export function SchemaManagerModal({
             className={`master-tab-btn ${tab === "list" ? "master-tab-btn--active" : ""}`}
             onClick={() => setTab("list")}
           >
-            All Schemas ({allSchemas.length})
+            Schemas ({allSchemas.length})
           </button>
           <button
             type="button"
@@ -456,7 +461,7 @@ export function SchemaManagerModal({
               else setTab("editor");
             }}
           >
-            Visual Editor
+            Editor
           </button>
           <button
             type="button"
