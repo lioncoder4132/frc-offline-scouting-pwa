@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { computeTeamStats } from "../../../analytics/teamStats";
 import { GAME_CONFIG } from "../../../config/gameConfig";
-import type { MatchRecord, PointWeights } from "../../../types/match";
+import { downloadXlsxFile } from "../../../export/xlsxExport";
+import type { GameConfig, MatchRecord, PointWeights } from "../../../types/match";
 import { AlliancePicker } from "./AlliancePicker";
 import { PointWeightsEditor } from "./PointWeightsEditor";
 import { RankedBarChart } from "./RankedBarChart";
@@ -10,6 +11,7 @@ import { TeamLeaderboard } from "./TeamLeaderboard";
 
 interface AnalyticsWorkspaceProps {
   records: MatchRecord[];
+  config?: GameConfig;
   weights: PointWeights;
   onChangeWeights: (next: PointWeights) => void;
   onResetWeights: () => void;
@@ -19,16 +21,18 @@ type AnalyticsSubView = "overview" | "deepdive" | "alliance";
 
 export function AnalyticsWorkspace({
   records,
+  config = GAME_CONFIG,
   weights,
   onChangeWeights,
   onResetWeights,
 }: AnalyticsWorkspaceProps) {
   const [subView, setSubView] = useState<AnalyticsSubView>("overview");
   const [selectedTeam, setSelectedTeam] = useState<number | null>(null);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
 
   const summaries = useMemo(
-    () => computeTeamStats(records, weights, GAME_CONFIG),
-    [records, weights],
+    () => computeTeamStats(records, weights, config),
+    [records, weights, config],
   );
 
   if (records.length === 0) {
@@ -50,26 +54,48 @@ export function AnalyticsWorkspace({
     setSubView("deepdive");
   }
 
+  async function handleExportXlsx() {
+    if (exportingXlsx || records.length === 0) return;
+    setExportingXlsx(true);
+    try {
+      await downloadXlsxFile(records, weights, config, config.defaultEventCode);
+    } finally {
+      setExportingXlsx(false);
+    }
+  }
+
   return (
     <div className="analytics-panel">
-      <div className="kpi-strip">
-        <div className="kpi-card">
-          <div className="kpi-card__label">Teams Scouted</div>
-          <div className="kpi-card__value">{summaries.length}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-card__label">Matches Logged</div>
-          <div className="kpi-card__value">{records.length}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-card__label">Top Team Avg</div>
-          <div className="kpi-card__value">
-            {topTeam ? `#${topTeam.teamNumber} (${topTeam.avgTotal.toFixed(1)})` : "—"}
+      <div className="analytics-header-bar">
+        <div className="kpi-strip" style={{ flex: 1 }}>
+          <div className="kpi-card">
+            <div className="kpi-card__label">Teams Scouted</div>
+            <div className="kpi-card__value">{summaries.length}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-card__label">Matches Logged</div>
+            <div className="kpi-card__value">{records.length}</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-card__label">Top Team Avg</div>
+            <div className="kpi-card__value">
+              {topTeam ? `#${topTeam.teamNumber} (${topTeam.avgTotal.toFixed(1)})` : "—"}
+            </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          disabled={exportingXlsx}
+          onClick={() => void handleExportXlsx()}
+        >
+          {exportingXlsx ? "Building .xlsx..." : "Export Excel (.xlsx)"}
+        </button>
       </div>
 
       <PointWeightsEditor
+        config={config}
         weights={weights}
         onChangeWeights={onChangeWeights}
         onResetDefaults={onResetWeights}
@@ -107,14 +133,19 @@ export function AnalyticsWorkspace({
 
       {subView === "overview" ? (
         <div className="field-stack">
-          <RankedBarChart summaries={summaries} />
-          <TeamLeaderboard summaries={summaries} onSelectTeam={handleSelectTeam} />
+          <RankedBarChart summaries={summaries} config={config} />
+          <TeamLeaderboard
+            summaries={summaries}
+            config={config}
+            onSelectTeam={handleSelectTeam}
+          />
         </div>
       ) : null}
 
       {subView === "deepdive" ? (
         <TeamDeepDive
           summaries={summaries}
+          config={config}
           selectedTeamNumber={selectedTeam}
           onSelectTeamNumber={setSelectedTeam}
         />

@@ -1,4 +1,10 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
+import { getSchemaId } from "../../config/gameConfig";
+import {
+  decodeSchemaFromQr,
+  getSchemaDisplayName,
+  isConfigQrPayload,
+} from "../../config/schemaRegistry";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import {
   createInitialMasterState,
@@ -10,7 +16,7 @@ import {
   resetPointWeights,
   savePointWeights,
 } from "../../storage/localStore";
-import type { PointWeights } from "../../types/match";
+import type { GameConfig, PointWeights } from "../../types/match";
 import { playScanBeep } from "../../utils/beep";
 import { ConflictModal } from "./ConflictModal";
 import { ManualImportBox } from "./ManualImportBox";
@@ -21,35 +27,109 @@ import { AnalyticsWorkspace } from "./analytics/AnalyticsWorkspace";
 type DesktopWorkspaceTab = "matches" | "analytics";
 type MobileWorkspaceTab = "scanner" | "matches" | "analytics";
 
-export function MasterDashboard() {
+interface MasterDashboardProps {
+  activeSchema: GameConfig;
+  allSchemas: readonly GameConfig[];
+  onSwitchSchema: (schemaId: string) => boolean;
+  onImportCustomSchema: (schema: GameConfig) => void;
+}
+
+export function MasterDashboard({
+  activeSchema,
+  allSchemas,
+  onSwitchSchema,
+  onImportCustomSchema,
+}: MasterDashboardProps) {
   const [state, dispatch] = useReducer(
     persistingMasterReducer,
-    undefined,
+    activeSchema,
     createInitialMasterState,
   );
   const [muted, setMuted] = useState(false);
-  const [weights, setWeights] = useState<PointWeights>(() => loadPointWeights());
+  const [weights, setWeights] = useState<PointWeights>(() => loadPointWeights(activeSchema));
   const [desktopTab, setDesktopTab] = useState<DesktopWorkspaceTab>("matches");
   const [mobileTab, setMobileTab] = useState<MobileWorkspaceTab>("scanner");
 
   const isMobileMaster = useMediaQuery("(max-width: 1023px)");
 
+  useEffect(() => {
+    if (getSchemaId(state.config) !== getSchemaId(activeSchema)) {
+      dispatch({ type: "SWITCH_SCHEMA", config: activeSchema });
+      setWeights(loadPointWeights(activeSchema));
+    }
+  }, [activeSchema, state.config]);
+
   function handleIngestWire(raw: string) {
-    const next = masterReducer(state, { type: "INGEST_WIRE", raw });
+    if (isConfigQrPayload(raw)) {
+      const decoded = decodeSchemaFromQr(raw);
+      if (decoded.ok) {
+        onImportCustomSchema(decoded.schema);
+        if (!muted) playScanBeep("saved");
+        dispatch({
+          type: "SET_BANNER",
+          banner: {
+            kind: "saved",
+            message: `Imported schema config "${getSchemaDisplayName(decoded.schema)}"!`,
+          },
+        });
+      } else {
+        if (!muted) playScanBeep("error");
+        dispatch({
+          type: "SET_BANNER",
+          banner: {
+            kind: "error",
+            message: `Invalid Config QR: ${decoded.error}`,
+          },
+        });
+      }
+      return;
+    }
+
+    const action = { type: "INGEST_WIRE" as const, raw, availableSchemas: allSchemas };
+    const next = masterReducer(state, action);
     if (!muted && next.statusBanner.kind !== "idle") {
       playScanBeep(next.statusBanner.kind);
     }
-    dispatch({ type: "INGEST_WIRE", raw });
+    dispatch(action);
+  }
+
+  function handleSwitchFromMismatch(targetSchema: GameConfig, rawWire: string) {
+    const switched = onSwitchSchema(getSchemaId(targetSchema));
+    if (!switched) {
+      dispatch({
+        type: "SET_BANNER",
+        banner: {
+          kind: "error",
+          message:
+            "Cannot switch schemas while Scouter mode has an in-progress match draft. Finish or discard it first.",
+        },
+      });
+      return;
+    }
+    dispatch({ type: "SWITCH_SCHEMA", config: targetSchema });
+    setWeights(loadPointWeights(targetSchema));
+    const freshState = createInitialMasterState(targetSchema);
+    const reIngest = masterReducer(freshState, {
+      type: "INGEST_WIRE",
+      raw: rawWire,
+      availableSchemas: allSchemas,
+    });
+    if (!muted && reIngest.statusBanner.kind !== "idle") {
+      playScanBeep(reIngest.statusBanner.kind);
+    }
+    dispatch({ type: "INGEST_WIRE", raw: rawWire, availableSchemas: allSchemas });
   }
 
   function handleChangeWeights(next: PointWeights) {
     setWeights(next);
-    savePointWeights(next);
+    savePointWeights(next, activeSchema);
   }
 
   function handleResetWeights() {
-    setWeights(resetPointWeights());
+    setWeights(resetPointWeights(activeSchema));
   }
+
+  const mismatchSchema = state.schemaMismatch?.matchedSchema;
 
   const statusBanner = (
     <div
@@ -57,7 +137,75 @@ export function MasterDashboard() {
       role="status"
       aria-live="polite"
     >
-      {state.statusBanner.message}
+      <div className="status-banner__row">
+        <span>{state.statusBanner.message}</span>
+        {mismatchSchema && state.schemaMismatch ? (
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            onClick={() =>
+              handleSwitchFromMismatch(mismatchSchema, state.schemaMismatch!.rawWire)
+            }
+          >
+            Switch to {getSchemaDisplayName(mismatchSchema)}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  const totalBurstScans =
+    state.burstStats.saved +
+    state.burstStats.duplicate +
+    state.burstStats.conflict +
+    state.burstStats.error;
+
+  const burstFeedPanel = (
+    <div className="panel-card burst-feed-card" aria-label="Live Burst Sync Log">
+      <div className="burst-feed-card__head">
+        <span className="field-label" style={{ marginBottom: 0 }}>
+          Burst Session Stats
+        </span>
+        {totalBurstScans > 0 && (
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => dispatch({ type: "RESET_BURST_STATS" })}
+          >
+            Reset
+          </button>
+        )}
+      </div>
+
+      <div className="burst-stat-chips">
+        <span className="burst-chip burst-chip--saved mono">
+          Saved: {state.burstStats.saved}
+        </span>
+        <span className="burst-chip burst-chip--dup mono">
+          Dup: {state.burstStats.duplicate}
+        </span>
+        <span className="burst-chip burst-chip--conflict mono">
+          Conflict: {state.burstStats.conflict}
+        </span>
+        <span className="burst-chip burst-chip--error mono">
+          Err: {state.burstStats.error}
+        </span>
+      </div>
+
+      {state.recentScans.length > 0 && (
+        <div className="recent-scans-list">
+          {state.recentScans.slice(0, 6).map((entry) => (
+            <div key={entry.id} className="recent-scan-row">
+              <span className="mono" style={{ fontWeight: 700 }}>
+                {entry.label}
+              </span>
+              <span className={`recent-scan-tag recent-scan-tag--${entry.kind}`}>
+                {entry.detail}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -70,6 +218,7 @@ export function MasterDashboard() {
         onScanWire={handleIngestWire}
       />
       {statusBanner}
+      {burstFeedPanel}
       <ManualImportBox
         onImportWire={handleIngestWire}
         onImportJson={(jsonText) =>
@@ -82,6 +231,8 @@ export function MasterDashboard() {
   const matchesPanel = (
     <MatchesTable
       records={state.records}
+      config={activeSchema}
+      weights={weights}
       onDeleteRecord={(matchKey) => dispatch({ type: "DELETE_RECORD", matchKey })}
       onClearAll={() => dispatch({ type: "CLEAR_ALL_RECORDS" })}
     />
@@ -90,6 +241,7 @@ export function MasterDashboard() {
   const analyticsPanel = (
     <AnalyticsWorkspace
       records={state.records}
+      config={activeSchema}
       weights={weights}
       onChangeWeights={handleChangeWeights}
       onResetWeights={handleResetWeights}

@@ -1,17 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TeamSummary } from "../../../analytics/teamStats";
 import { GAME_CONFIG } from "../../../config/gameConfig";
+import type { GameConfig } from "../../../types/match";
 
 interface RankedBarChartProps {
   summaries: TeamSummary[];
+  config?: GameConfig;
 }
 
-export function RankedBarChart({ summaries }: RankedBarChartProps) {
+export function RankedBarChart({ summaries, config = GAME_CONFIG }: RankedBarChartProps) {
   const [metricId, setMetricId] = useState<string>("totalPoints");
 
-  const numericFields = GAME_CONFIG.fields.filter(
+  const numericFields = config.fields.filter(
     (f) => f.type === "counter" || f.type === "boolean",
   );
+
+  useEffect(() => {
+    if (metricId !== "totalPoints" && !numericFields.some((f) => f.id === metricId)) {
+      setMetricId("totalPoints");
+    }
+  }, [config, metricId, numericFields]);
 
   const selectedField = numericFields.find((f) => f.id === metricId);
 

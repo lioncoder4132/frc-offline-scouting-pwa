@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import type { TeamMatchPoint, TeamSummary } from "../../../analytics/teamStats";
 import { GAME_CONFIG } from "../../../config/gameConfig";
+import type { GameConfig } from "../../../types/match";
 
 interface TeamDeepDiveProps {
   summaries: TeamSummary[];
+  config?: GameConfig;
   selectedTeamNumber: number | null;
   onSelectTeamNumber: (teamNumber: number) => void;
 }
@@ -12,12 +14,21 @@ const SERIES_COLORS = ["#f4f4f6", "#38bdf8", "#f59e0b"];
 
 export function TeamDeepDive({
   summaries,
+  config = GAME_CONFIG,
   selectedTeamNumber,
   onSelectTeamNumber,
 }: TeamDeepDiveProps) {
   const [compareA, setCompareA] = useState<number | "">("");
   const [compareB, setCompareB] = useState<number | "">("");
   const [trendMetric, setTrendMetric] = useState<string>("totalPoints");
+
+  const counterFields = config.fields.filter((f) => f.type === "counter");
+
+  useEffect(() => {
+    if (trendMetric !== "totalPoints" && !counterFields.some((f) => f.id === trendMetric)) {
+      setTrendMetric("totalPoints");
+    }
+  }, [config, trendMetric, counterFields]);
 
   const primaryTeam =
     summaries.find((t) => t.teamNumber === selectedTeamNumber) ?? summaries[0];
@@ -29,8 +40,6 @@ export function TeamDeepDive({
   }, [primaryTeam, selectedTeamNumber, onSelectTeamNumber]);
 
   if (!primaryTeam) return null;
-
-  const counterFields = GAME_CONFIG.fields.filter((f) => f.type === "counter");
 
   const activeTeams: TeamSummary[] = [primaryTeam];
   const compTeamA =
@@ -297,7 +306,7 @@ export function TeamDeepDive({
                   </td>
                 ))}
               </tr>
-              {GAME_CONFIG.fields.map((field) => (
+              {config.fields.map((field) => (
                 <tr key={field.id}>
                   <td>
                     {field.phase.toUpperCase()} — {field.label}

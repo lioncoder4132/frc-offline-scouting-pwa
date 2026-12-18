@@ -13,7 +13,7 @@ export function escapeCsvCell(value: unknown): string {
 }
 
 /**
- * Build a complete CSV string whose dynamic columns come straight from GAME_CONFIG.fields.
+ * Build a complete CSV string whose dynamic columns come straight from config.fields.
  */
 export function buildCsvString(
   records: MatchRecord[],
@@ -71,15 +71,16 @@ function triggerBrowserDownload(filename: string, content: string, mimeType: str
   URL.revokeObjectURL(url);
 }
 
-function buildTimestampSlug(): string {
+export function buildTimestampSlug(): string {
   return new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 }
 
 export function downloadCsvFile(
   records: MatchRecord[],
   eventLabel = GAME_CONFIG.defaultEventCode,
+  config: GameConfig = GAME_CONFIG,
 ): void {
-  const csv = buildCsvString(records, GAME_CONFIG);
+  const csv = buildCsvString(records, config);
   // Prepend UTF-8 BOM so Excel opens special characters cleanly offline.
   triggerBrowserDownload(
     `frc_scouting_${eventLabel}_${buildTimestampSlug()}.csv`,

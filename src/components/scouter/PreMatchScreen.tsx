@@ -1,15 +1,26 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { getSchemaId } from "../../config/gameConfig";
+import { getSchemaDisplayName } from "../../config/schemaRegistry";
 import { sanitizeLiveInput } from "../../protocol/qrWire";
 import type { ScouterAction, ScouterState } from "../../state/scouterReducer";
-import type { Alliance, MatchType } from "../../types/match";
+import type { Alliance, GameConfig, MatchType } from "../../types/match";
 
 interface PreMatchScreenProps {
   state: ScouterState;
   dispatch: (action: ScouterAction) => void;
+  allSchemas: readonly GameConfig[];
+  onSelectSchema: (schemaId: string) => void;
+  onOpenSchemaManager: () => void;
 }
 
-export function PreMatchScreen({ state, dispatch }: PreMatchScreenProps) {
-  const { prefs, activeDraft, history } = state;
+export function PreMatchScreen({
+  state,
+  dispatch,
+  allSchemas,
+  onSelectSchema,
+  onOpenSchemaManager,
+}: PreMatchScreenProps) {
+  const { prefs, activeDraft, history, config } = state;
 
   const [scouterName, setScouterName] = useState(
     activeDraft?.scouterName ?? prefs.scouterName,
@@ -29,11 +40,22 @@ export function PreMatchScreen({ state, dispatch }: PreMatchScreenProps) {
 
   useEffect(() => {
     if (!activeDraft) {
+      setScouterName(prefs.scouterName);
       setMatchNumber(String(prefs.nextMatchNumber));
       setTeamNumber("");
       setAlliance(prefs.lastAlliance);
+      setEventCode(prefs.eventCode);
+      setMatchType(prefs.matchType);
     }
-  }, [activeDraft, prefs.nextMatchNumber, prefs.lastAlliance]);
+  }, [
+    activeDraft,
+    prefs.scouterName,
+    prefs.nextMatchNumber,
+    prefs.lastAlliance,
+    prefs.eventCode,
+    prefs.matchType,
+    config,
+  ]);
 
   function handleNameChange(raw: string) {
     const clean = sanitizeLiveInput(raw);
@@ -72,14 +94,49 @@ export function PreMatchScreen({ state, dispatch }: PreMatchScreenProps) {
         matchNumber: parsedMatch,
         teamNumber: parsedTeam,
         alliance,
-        eventCode: eventCode.trim() || "2027va",
+        eventCode: eventCode.trim() || config.defaultEventCode,
         matchType,
       },
     });
   }
 
+  const activeSchemaId = getSchemaId(config);
+
   return (
     <section className="panel-card" aria-label="Pre-Match Setup">
+      <div className="schema-selector-box">
+        <div className="schema-selector-box__head">
+          <label className="field-label" htmlFor="game-schema-select" style={{ marginBottom: 0 }}>
+            Game Schema / Year
+          </label>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={onOpenSchemaManager}
+          >
+            Manage / Edit
+          </button>
+        </div>
+        <select
+          id="game-schema-select"
+          className="select-input text-input--compact"
+          value={activeSchemaId}
+          disabled={activeDraft !== null}
+          onChange={(e) => onSelectSchema(e.target.value)}
+        >
+          {allSchemas.map((schema) => (
+            <option key={getSchemaId(schema)} value={getSchemaId(schema)}>
+              {getSchemaDisplayName(schema)} ({schema.fields.length} fields)
+            </option>
+          ))}
+        </select>
+        {activeDraft ? (
+          <span style={{ fontSize: "0.75rem", color: "var(--signal-warn)" }}>
+            Finish or discard the in-progress match to switch schemas.
+          </span>
+        ) : null}
+      </div>
+
       <form onSubmit={handleSubmit} className="field-stack">
         <div>
           <label className="field-label" htmlFor="scouter-initials">
@@ -154,7 +211,7 @@ export function PreMatchScreen({ state, dispatch }: PreMatchScreenProps) {
 
         <details className="settings-details">
           <summary>
-            Event Settings ({eventCode || "2027va"} · {matchType})
+            Event Settings ({eventCode || config.defaultEventCode} · {matchType})
           </summary>
           <div className="settings-details__body form-grid-2">
             <div>

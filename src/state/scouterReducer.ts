@@ -2,6 +2,7 @@ import {
   GAME_CONFIG,
   buildMatchKey,
   createDefaultFields,
+  getWireSchemaHeader,
 } from "../config/gameConfig";
 import { sanitizeLiveInput, sanitizeWireText } from "../protocol/qrWire";
 import {
@@ -14,7 +15,7 @@ import {
   saveScouterPrefs,
   saveScouterSession,
 } from "../storage/localStore";
-import type { Alliance, FieldValue, MatchRecord, MatchType } from "../types/match";
+import type { Alliance, FieldValue, GameConfig, MatchRecord, MatchType } from "../types/match";
 
 export interface UndoEntry {
   kind: "field" | "notes";
@@ -23,6 +24,7 @@ export interface UndoEntry {
 }
 
 export interface ScouterState {
+  config: GameConfig;
   screen: ScouterScreen;
   prefs: ScouterPrefs;
   activeDraft: MatchRecord | null;
@@ -56,13 +58,15 @@ export type ScouterAction =
   | { type: "SELECT_HISTORY_QR"; matchKey: string }
   | { type: "EDIT_HISTORY_MATCH"; matchKey: string }
   | { type: "DELETE_HISTORY_MATCH"; matchKey: string }
+  | { type: "MARK_HISTORY_SYNCED"; matchKeys: string[]; synced: boolean }
   | { type: "OPEN_HISTORY_SCREEN" }
-  | { type: "START_NEXT_MATCH" };
+  | { type: "START_NEXT_MATCH" }
+  | { type: "SWITCH_SCHEMA"; config: GameConfig };
 
-export function createInitialScouterState(): ScouterState {
-  const prefs = loadScouterPrefs();
-  const history = loadScouterHistory();
-  const session = loadScouterSession();
+export function createInitialScouterState(config: GameConfig = GAME_CONFIG): ScouterState {
+  const prefs = loadScouterPrefs(config);
+  const history = loadScouterHistory(config);
+  const session = loadScouterSession(config);
 
   let screen = session.screen;
   if (screen === "active" && !session.activeDraft) {
@@ -78,6 +82,7 @@ export function createInitialScouterState(): ScouterState {
       : history[0]?.matchKey ?? null;
 
   return {
+    config,
     screen,
     prefs,
     activeDraft: session.activeDraft,
@@ -89,14 +94,17 @@ export function createInitialScouterState(): ScouterState {
 }
 
 export function persistScouterState(state: ScouterState): void {
-  saveScouterPrefs(state.prefs);
-  saveScouterHistory(state.history);
-  saveScouterSession({
-    screen: state.screen,
-    activeDraft: state.activeDraft,
-    editingOriginalKey: state.editingOriginalKey,
-    selectedQrKey: state.selectedQrKey,
-  });
+  saveScouterPrefs(state.prefs, state.config);
+  saveScouterHistory(state.history, state.config);
+  saveScouterSession(
+    {
+      screen: state.screen,
+      activeDraft: state.activeDraft,
+      editingOriginalKey: state.editingOriginalKey,
+      selectedQrKey: state.selectedQrKey,
+    },
+    state.config,
+  );
 }
 
 function pushUndoEntry(
@@ -120,6 +128,13 @@ function pushUndoEntry(
 
 export function scouterReducer(state: ScouterState, action: ScouterAction): ScouterState {
   switch (action.type) {
+    case "SWITCH_SCHEMA": {
+      if (state.activeDraft) {
+        return state;
+      }
+      return createInitialScouterState(action.config);
+    }
+
     case "UPDATE_PREFS": {
       return {
         ...state,
@@ -132,11 +147,12 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
         action.payload;
       const cleanName = sanitizeLiveInput(scouterName).trim();
       const matchKey = buildMatchKey(eventCode, matchType, matchNumber, teamNumber);
+      const wireHeader = getWireSchemaHeader(state.config);
 
       const nextPrefs: ScouterPrefs = {
         ...state.prefs,
         scouterName: cleanName,
-        eventCode: eventCode.trim() || GAME_CONFIG.defaultEventCode,
+        eventCode: eventCode.trim() || state.config.defaultEventCode,
         matchType,
         lastAlliance: alliance,
       };
@@ -144,7 +160,7 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
       const nextDraft: MatchRecord = state.activeDraft
         ? {
             ...state.activeDraft,
-            schemaVersion: GAME_CONFIG.schemaVersion,
+            schemaVersion: wireHeader,
             matchKey,
             scouterName: cleanName || "Anon",
             matchNumber,
@@ -153,15 +169,16 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
             updatedAt: Date.now(),
           }
         : {
-            schemaVersion: GAME_CONFIG.schemaVersion,
+            schemaVersion: wireHeader,
             matchKey,
             scouterName: cleanName || "Anon",
             matchNumber,
             teamNumber,
             alliance,
-            fields: createDefaultFields(GAME_CONFIG),
+            fields: createDefaultFields(state.config),
             notes: "",
             updatedAt: Date.now(),
+            synced: false,
           };
 
       return {
@@ -193,7 +210,7 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
 
     case "ADJUST_COUNTER": {
       if (!state.activeDraft) return state;
-      const fieldCfg = GAME_CONFIG.fields.find((f) => f.id === action.fieldId);
+      const fieldCfg = state.config.fields.find((f) => f.id === action.fieldId);
       if (!fieldCfg || fieldCfg.type !== "counter") return state;
 
       const currentRaw = state.activeDraft.fields[action.fieldId];
@@ -286,9 +303,11 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
       if (!state.activeDraft) return state;
       const finalized: MatchRecord = {
         ...state.activeDraft,
+        schemaVersion: getWireSchemaHeader(state.config),
         scouterName: sanitizeWireText(state.activeDraft.scouterName) || "Anon",
         notes: sanitizeWireText(state.activeDraft.notes),
         updatedAt: Date.now(),
+        synced: false,
       };
 
       const replaceKey = state.editingOriginalKey ?? finalized.matchKey;
@@ -353,6 +372,19 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
       };
     }
 
+    case "MARK_HISTORY_SYNCED": {
+      if (action.matchKeys.length === 0) return state;
+      const keySet = new Set(action.matchKeys);
+      let changed = false;
+      const nextHistory = state.history.map((m) => {
+        if (!keySet.has(m.matchKey)) return m;
+        if (Boolean(m.synced) === action.synced) return m;
+        changed = true;
+        return { ...m, synced: action.synced };
+      });
+      return changed ? { ...state, history: nextHistory } : state;
+    }
+
     case "OPEN_HISTORY_SCREEN": {
       if (state.history.length === 0) return state;
       return {
@@ -378,6 +410,10 @@ export function persistingScouterReducer(
 ): ScouterState {
   const next = scouterReducer(state, action);
   if (next !== state) {
+    if (action.type === "SWITCH_SCHEMA") {
+      // Newly loaded schema state is already persisted; no extra write needed unless modified.
+      return next;
+    }
     persistScouterState(next);
   }
   return next;

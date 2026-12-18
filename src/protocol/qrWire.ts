@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from "../config/gameConfig";
+import { GAME_CONFIG, getSchemaId, getWireSchemaHeader } from "../config/gameConfig";
 import type {
   Alliance,
   FieldDiff,
@@ -21,6 +21,29 @@ export function sanitizeLiveInput(input: string): string {
  */
 export function sanitizeWireText(input: string): string {
   return input.replace(/[|\r\n]+/g, " ").trim();
+}
+
+export function extractWireSchemaHeader(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith("CFG1|")) return null;
+  const firstPipe = trimmed.indexOf("|");
+  if (firstPipe <= 0) return null;
+  const header = trimmed.slice(0, firstPipe).trim();
+  return header || null;
+}
+
+export function isWireHeaderCompatible(header: string, config: GameConfig = GAME_CONFIG): boolean {
+  const expected = getWireSchemaHeader(config);
+  if (header === expected) return true;
+  const id = getSchemaId(config);
+  if (
+    (id === "2026-rebuilt" || id === "default") &&
+    config.schemaVersion === "v1" &&
+    (header === "v1" || header === "2026-rebuilt:v1")
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function encodeFieldValue(field: GameFieldConfig, raw: FieldValue | undefined): string {
@@ -79,14 +102,14 @@ function decodeFieldValue(
 
 /**
  * Encode a MatchRecord into the compact pipe-delimited QR wire string.
- * Order: schemaVersion|matchKey|scouterName|matchNumber|teamNumber|alliance|<...fields>|notes
+ * Order: schemaHeader|matchKey|scouterName|matchNumber|teamNumber|alliance|<...fields>|notes
  */
 export function serializeMatchToWire(
   record: MatchRecord,
   config: GameConfig = GAME_CONFIG,
 ): string {
   const headerSegments = [
-    config.schemaVersion,
+    getWireSchemaHeader(config),
     sanitizeWireText(record.matchKey),
     sanitizeWireText(record.scouterName) || "Anon",
     String(Math.trunc(record.matchNumber)),
@@ -114,6 +137,16 @@ export function parseWireToMatch(
   }
 
   const parts = trimmed.split("|");
+  const expectedHeader = getWireSchemaHeader(config);
+  const schemaVersion = parts[0] ?? "";
+
+  if (!isWireHeaderCompatible(schemaVersion, config)) {
+    return {
+      ok: false,
+      error: `Schema mismatch: expected "${expectedHeader}", got "${schemaVersion || "empty"}".`,
+    };
+  }
+
   const expectedCount = 6 + config.fields.length + 1;
   if (parts.length !== expectedCount) {
     return {
@@ -123,20 +156,13 @@ export function parseWireToMatch(
   }
 
   const [
-    schemaVersion = "",
+    ,
     matchKey = "",
     scouterName = "",
     matchNumStr = "",
     teamNumStr = "",
     allianceRaw = "",
   ] = parts;
-
-  if (schemaVersion !== config.schemaVersion) {
-    return {
-      ok: false,
-      error: `Schema version mismatch: expected "${config.schemaVersion}", got "${schemaVersion}".`,
-    };
-  }
 
   if (!matchKey.trim()) {
     return { ok: false, error: "Missing matchKey." };

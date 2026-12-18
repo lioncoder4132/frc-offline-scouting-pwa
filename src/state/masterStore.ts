@@ -1,12 +1,15 @@
 import { GAME_CONFIG } from "../config/gameConfig";
+import { findSchemaByWireHeader, getSchemaDisplayName } from "../config/schemaRegistry";
 import {
   areRecordsDataEqual,
   diffMatchRecords,
+  extractWireSchemaHeader,
+  isWireHeaderCompatible,
   parseWireToMatch,
   serializeMatchToWire,
 } from "../protocol/qrWire";
 import { loadMasterRecords, saveMasterRecords } from "../storage/localStore";
-import type { FieldDiff, MatchRecord } from "../types/match";
+import type { FieldDiff, GameConfig, MatchRecord } from "../types/match";
 
 export type BannerKind = "idle" | "saved" | "duplicate" | "conflict" | "error";
 
@@ -21,24 +24,63 @@ export interface PendingConflict {
   diffs: FieldDiff[];
 }
 
+export interface SchemaMismatchInfo {
+  incomingHeader: string;
+  matchedSchema: GameConfig | null;
+  rawWire: string;
+}
+
+export interface ScanLogEntry {
+  id: string;
+  at: number;
+  kind: Exclude<BannerKind, "idle">;
+  label: string;
+  detail: string;
+  matchKey?: string;
+}
+
+export interface BurstStats {
+  saved: number;
+  duplicate: number;
+  conflict: number;
+  error: number;
+}
+
 export interface MasterState {
+  config: GameConfig;
   records: MatchRecord[];
   pendingConflict: PendingConflict | null;
+  schemaMismatch: SchemaMismatchInfo | null;
   statusBanner: MasterBanner;
+  burstStats: BurstStats;
+  recentScans: ScanLogEntry[];
 }
 
 export type MasterAction =
-  | { type: "INGEST_WIRE"; raw: string }
+  | { type: "INGEST_WIRE"; raw: string; availableSchemas?: readonly GameConfig[] }
   | { type: "RESOLVE_CONFLICT"; choice: "overwrite" | "keep" }
   | { type: "DELETE_RECORD"; matchKey: string }
   | { type: "CLEAR_ALL_RECORDS" }
-  | { type: "IMPORT_JSON_BACKUP"; jsonText: string };
+  | { type: "IMPORT_JSON_BACKUP"; jsonText: string }
+  | { type: "SWITCH_SCHEMA"; config: GameConfig }
+  | { type: "RESET_BURST_STATS" }
+  | { type: "CLEAR_SCHEMA_MISMATCH" }
+  | { type: "SET_BANNER"; banner: MasterBanner };
 
-export function createInitialMasterState(): MasterState {
-  const records = sortMasterRecords(loadMasterRecords());
+const EMPTY_BURST_STATS: BurstStats = {
+  saved: 0,
+  duplicate: 0,
+  conflict: 0,
+  error: 0,
+};
+
+export function createInitialMasterState(config: GameConfig = GAME_CONFIG): MasterState {
+  const records = sortMasterRecords(loadMasterRecords(config));
   return {
+    config,
     records,
     pendingConflict: null,
+    schemaMismatch: null,
     statusBanner: {
       kind: "idle",
       message:
@@ -46,6 +88,8 @@ export function createInitialMasterState(): MasterState {
           ? `Ready — ${records.length} match${records.length === 1 ? "" : "es"} loaded from local storage.`
           : "Ready — point a scouter QR code at the webcam or paste a wire string.",
     },
+    burstStats: { ...EMPTY_BURST_STATS },
+    recentScans: [],
   };
 }
 
@@ -61,20 +105,118 @@ function formatMatchLabel(record: MatchRecord): string {
   return `Match ${record.matchNumber} - Team ${record.teamNumber}`;
 }
 
+function appendScanLog(
+  prevLog: ScanLogEntry[],
+  entry: Omit<ScanLogEntry, "id" | "at">,
+): ScanLogEntry[] {
+  const now = Date.now();
+  const latest = prevLog[0];
+  if (
+    latest &&
+    entry.kind === "duplicate" &&
+    latest.kind === "duplicate" &&
+    entry.matchKey &&
+    latest.matchKey === entry.matchKey
+  ) {
+    return [{ ...latest, at: now, detail: entry.detail }, ...prevLog.slice(1)];
+  }
+  const nextEntry: ScanLogEntry = {
+    ...entry,
+    id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+    at: now,
+  };
+  return [nextEntry, ...prevLog].slice(0, 15);
+}
+
 export function masterReducer(state: MasterState, action: MasterAction): MasterState {
   switch (action.type) {
+    case "SWITCH_SCHEMA": {
+      return createInitialMasterState(action.config);
+    }
+
+    case "RESET_BURST_STATS": {
+      return {
+        ...state,
+        burstStats: { ...EMPTY_BURST_STATS },
+        recentScans: [],
+      };
+    }
+
+    case "CLEAR_SCHEMA_MISMATCH": {
+      return {
+        ...state,
+        schemaMismatch: null,
+      };
+    }
+
+    case "SET_BANNER": {
+      return {
+        ...state,
+        statusBanner: action.banner,
+      };
+    }
+
     case "INGEST_WIRE": {
       if (state.pendingConflict) {
         return state;
       }
-      const parsed = parseWireToMatch(action.raw, GAME_CONFIG);
+      const parsed = parseWireToMatch(action.raw, state.config);
       if (!parsed.ok) {
+        const incomingHeader = extractWireSchemaHeader(action.raw);
+        const isSchemaMismatch =
+          incomingHeader !== null && !isWireHeaderCompatible(incomingHeader, state.config);
+
+        if (isSchemaMismatch) {
+          const matchedSchema = findSchemaByWireHeader(
+            incomingHeader,
+            action.availableSchemas ?? [],
+          );
+          const activeName = getSchemaDisplayName(state.config);
+          const message = matchedSchema
+            ? `Wrong Game Schema: QR is for "${getSchemaDisplayName(matchedSchema)}", active schema is "${activeName}".`
+            : `Unknown Game Schema "${incomingHeader}". Import its JSON or Config QR first.`;
+
+          return {
+            ...state,
+            schemaMismatch: {
+              incomingHeader,
+              matchedSchema,
+              rawWire: action.raw,
+            },
+            statusBanner: {
+              kind: "error",
+              message,
+            },
+            burstStats: {
+              ...state.burstStats,
+              error: state.burstStats.error + 1,
+            },
+            recentScans: appendScanLog(state.recentScans, {
+              kind: "error",
+              label: `Schema: ${incomingHeader}`,
+              detail: matchedSchema
+                ? `Needs ${getSchemaDisplayName(matchedSchema)}`
+                : "Unknown schema",
+            }),
+          };
+        }
+
         return {
           ...state,
+          schemaMismatch: null,
           statusBanner: {
             kind: "error",
             message: `Invalid QR: ${parsed.error}`,
           },
+          burstStats: {
+            ...state.burstStats,
+            error: state.burstStats.error + 1,
+          },
+          recentScans: appendScanLog(state.recentScans, {
+            kind: "error",
+            label: "Invalid QR",
+            detail: parsed.error,
+          }),
         };
       }
 
@@ -86,26 +228,49 @@ export function masterReducer(state: MasterState, action: MasterAction): MasterS
         return {
           ...state,
           records: nextRecords,
+          schemaMismatch: null,
           statusBanner: {
             kind: "saved",
             message: `Last Scanned: ${formatMatchLabel(incoming)} (Saved!)`,
           },
+          burstStats: {
+            ...state.burstStats,
+            saved: state.burstStats.saved + 1,
+          },
+          recentScans: appendScanLog(state.recentScans, {
+            kind: "saved",
+            label: `M${incoming.matchNumber} · #${incoming.teamNumber}`,
+            detail: "Saved",
+            matchKey: incoming.matchKey,
+          }),
         };
       }
 
-      if (areRecordsDataEqual(existing, incoming, GAME_CONFIG)) {
+      if (areRecordsDataEqual(existing, incoming, state.config)) {
         return {
           ...state,
+          schemaMismatch: null,
           statusBanner: {
             kind: "duplicate",
             message: `Already Scanned: ${formatMatchLabel(incoming)} (No Changes)`,
           },
+          burstStats: {
+            ...state.burstStats,
+            duplicate: state.burstStats.duplicate + 1,
+          },
+          recentScans: appendScanLog(state.recentScans, {
+            kind: "duplicate",
+            label: `M${incoming.matchNumber} · #${incoming.teamNumber}`,
+            detail: "Duplicate",
+            matchKey: incoming.matchKey,
+          }),
         };
       }
 
-      const diffs = diffMatchRecords(existing, incoming, GAME_CONFIG);
+      const diffs = diffMatchRecords(existing, incoming, state.config);
       return {
         ...state,
+        schemaMismatch: null,
         pendingConflict: {
           existing,
           incoming,
@@ -115,6 +280,16 @@ export function masterReducer(state: MasterState, action: MasterAction): MasterS
           kind: "conflict",
           message: `Conflict detected for ${formatMatchLabel(incoming)} — review changes.`,
         },
+        burstStats: {
+          ...state.burstStats,
+          conflict: state.burstStats.conflict + 1,
+        },
+        recentScans: appendScanLog(state.recentScans, {
+          kind: "conflict",
+          label: `M${incoming.matchNumber} · #${incoming.teamNumber}`,
+          detail: "Conflict",
+          matchKey: incoming.matchKey,
+        }),
       };
     }
 
@@ -166,6 +341,7 @@ export function masterReducer(state: MasterState, action: MasterAction): MasterS
         ...state,
         records: [],
         pendingConflict: null,
+        schemaMismatch: null,
         statusBanner: {
           kind: "idle",
           message: "Cleared all collected matches.",
@@ -213,8 +389,8 @@ export function masterReducer(state: MasterState, action: MasterAction): MasterS
         const maybeRecord = candidate as MatchRecord;
         // Validate every record through our wire serializer/parser contract.
         try {
-          const wire = serializeMatchToWire(maybeRecord, GAME_CONFIG);
-          const validated = parseWireToMatch(wire, GAME_CONFIG);
+          const wire = serializeMatchToWire(maybeRecord, state.config);
+          const validated = parseWireToMatch(wire, state.config);
           if (!validated.ok) {
             skippedCount++;
             continue;
@@ -238,6 +414,7 @@ export function masterReducer(state: MasterState, action: MasterAction): MasterS
       return {
         ...state,
         records: nextRecords,
+        schemaMismatch: null,
         statusBanner: {
           kind: importedCount > 0 ? "saved" : "error",
           message:
@@ -252,8 +429,8 @@ export function masterReducer(state: MasterState, action: MasterAction): MasterS
 
 export function persistingMasterReducer(state: MasterState, action: MasterAction): MasterState {
   const next = masterReducer(state, action);
-  if (next.records !== state.records) {
-    saveMasterRecords(next.records);
+  if (next.records !== state.records && next.config === state.config) {
+    saveMasterRecords(next.records, next.config);
   }
   return next;
 }

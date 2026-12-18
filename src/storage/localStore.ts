@@ -1,4 +1,4 @@
-import { GAME_CONFIG, createDefaultPointWeights } from "../config/gameConfig";
+import { GAME_CONFIG, createDefaultPointWeights, getSchemaId } from "../config/gameConfig";
 import type { Alliance, GameConfig, MatchRecord, MatchType, PointWeights } from "../types/match";
 
 export const STORAGE_KEYS = {
@@ -26,12 +26,20 @@ export interface PersistedScouterSession {
   selectedQrKey: string | null;
 }
 
-export function getDefaultScouterPrefs(): ScouterPrefs {
+export function getScopedStorageKey(baseKey: string, schemaId?: string): string {
+  const id = schemaId?.trim();
+  if (!id || id === "2026-rebuilt" || id === "default") {
+    return baseKey;
+  }
+  return `${baseKey}__${id}`;
+}
+
+export function getDefaultScouterPrefs(config: GameConfig = GAME_CONFIG): ScouterPrefs {
   return {
     scouterName: "",
     nextMatchNumber: 1,
-    eventCode: GAME_CONFIG.defaultEventCode,
-    matchType: GAME_CONFIG.defaultMatchType,
+    eventCode: config.defaultEventCode,
+    matchType: config.defaultMatchType,
     lastAlliance: "R",
   };
 }
@@ -69,9 +77,10 @@ export function writeJson<T>(key: string, value: T): void {
   }
 }
 
-export function loadScouterPrefs(): ScouterPrefs {
-  const defaults = getDefaultScouterPrefs();
-  const parsed = readJson<Partial<ScouterPrefs>>(STORAGE_KEYS.scouterPrefs, {});
+export function loadScouterPrefs(config: GameConfig = GAME_CONFIG): ScouterPrefs {
+  const defaults = getDefaultScouterPrefs(config);
+  const key = getScopedStorageKey(STORAGE_KEYS.scouterPrefs, getSchemaId(config));
+  const parsed = readJson<Partial<ScouterPrefs>>(key, {});
   return {
     scouterName: typeof parsed.scouterName === "string" ? parsed.scouterName : defaults.scouterName,
     nextMatchNumber:
@@ -93,21 +102,25 @@ export function loadScouterPrefs(): ScouterPrefs {
   };
 }
 
-export function saveScouterPrefs(prefs: ScouterPrefs): void {
-  writeJson(STORAGE_KEYS.scouterPrefs, prefs);
+export function saveScouterPrefs(prefs: ScouterPrefs, config: GameConfig = GAME_CONFIG): void {
+  const key = getScopedStorageKey(STORAGE_KEYS.scouterPrefs, getSchemaId(config));
+  writeJson(key, prefs);
 }
 
-export function loadScouterHistory(): MatchRecord[] {
-  const list = readJson<unknown>(STORAGE_KEYS.scouterHistory, []);
+export function loadScouterHistory(config: GameConfig = GAME_CONFIG): MatchRecord[] {
+  const key = getScopedStorageKey(STORAGE_KEYS.scouterHistory, getSchemaId(config));
+  const list = readJson<unknown>(key, []);
   return Array.isArray(list) ? (list as MatchRecord[]) : [];
 }
 
-export function saveScouterHistory(history: MatchRecord[]): void {
-  writeJson(STORAGE_KEYS.scouterHistory, history);
+export function saveScouterHistory(history: MatchRecord[], config: GameConfig = GAME_CONFIG): void {
+  const key = getScopedStorageKey(STORAGE_KEYS.scouterHistory, getSchemaId(config));
+  writeJson(key, history);
 }
 
-export function loadScouterSession(): PersistedScouterSession {
-  const raw = readJson<Partial<PersistedScouterSession>>(STORAGE_KEYS.scouterSession, {});
+export function loadScouterSession(config: GameConfig = GAME_CONFIG): PersistedScouterSession {
+  const key = getScopedStorageKey(STORAGE_KEYS.scouterSession, getSchemaId(config));
+  const raw = readJson<Partial<PersistedScouterSession>>(key, {});
   const screen: ScouterScreen =
     raw.screen === "prematch" || raw.screen === "active" || raw.screen === "qr"
       ? raw.screen
@@ -120,22 +133,29 @@ export function loadScouterSession(): PersistedScouterSession {
   };
 }
 
-export function saveScouterSession(session: PersistedScouterSession): void {
-  writeJson(STORAGE_KEYS.scouterSession, session);
+export function saveScouterSession(
+  session: PersistedScouterSession,
+  config: GameConfig = GAME_CONFIG,
+): void {
+  const key = getScopedStorageKey(STORAGE_KEYS.scouterSession, getSchemaId(config));
+  writeJson(key, session);
 }
 
-export function loadMasterRecords(): MatchRecord[] {
-  const list = readJson<unknown>(STORAGE_KEYS.masterRecords, []);
+export function loadMasterRecords(config: GameConfig = GAME_CONFIG): MatchRecord[] {
+  const key = getScopedStorageKey(STORAGE_KEYS.masterRecords, getSchemaId(config));
+  const list = readJson<unknown>(key, []);
   return Array.isArray(list) ? (list as MatchRecord[]) : [];
 }
 
-export function saveMasterRecords(records: MatchRecord[]): void {
-  writeJson(STORAGE_KEYS.masterRecords, records);
+export function saveMasterRecords(records: MatchRecord[], config: GameConfig = GAME_CONFIG): void {
+  const key = getScopedStorageKey(STORAGE_KEYS.masterRecords, getSchemaId(config));
+  writeJson(key, records);
 }
 
 export function loadPointWeights(config: GameConfig = GAME_CONFIG): PointWeights {
   const defaults = createDefaultPointWeights(config);
-  const raw = readJson<Record<string, unknown>>(STORAGE_KEYS.pointWeights, {});
+  const key = getScopedStorageKey(STORAGE_KEYS.pointWeights, getSchemaId(config));
+  const raw = readJson<Record<string, unknown>>(key, {});
   const merged: PointWeights = {};
 
   for (const field of config.fields) {
@@ -165,12 +185,13 @@ export function loadPointWeights(config: GameConfig = GAME_CONFIG): PointWeights
   return merged;
 }
 
-export function savePointWeights(weights: PointWeights): void {
-  writeJson(STORAGE_KEYS.pointWeights, weights);
+export function savePointWeights(weights: PointWeights, config: GameConfig = GAME_CONFIG): void {
+  const key = getScopedStorageKey(STORAGE_KEYS.pointWeights, getSchemaId(config));
+  writeJson(key, weights);
 }
 
 export function resetPointWeights(config: GameConfig = GAME_CONFIG): PointWeights {
   const defaults = createDefaultPointWeights(config);
-  savePointWeights(defaults);
+  savePointWeights(defaults, config);
   return defaults;
 }

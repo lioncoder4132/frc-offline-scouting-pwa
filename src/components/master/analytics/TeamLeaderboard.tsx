@@ -1,15 +1,21 @@
 import { useState } from "react";
 import type { TeamSummary } from "../../../analytics/teamStats";
 import { GAME_CONFIG } from "../../../config/gameConfig";
+import type { GameConfig } from "../../../types/match";
 
 interface TeamLeaderboardProps {
   summaries: TeamSummary[];
+  config?: GameConfig;
   onSelectTeam: (teamNumber: number) => void;
 }
 
 type SortKey = "teamNumber" | "matchesPlayed" | "avgTotal" | "avgAuto" | "avgTeleop" | "avgEndgame" | string;
 
-export function TeamLeaderboard({ summaries, onSelectTeam }: TeamLeaderboardProps) {
+export function TeamLeaderboard({
+  summaries,
+  config = GAME_CONFIG,
+  onSelectTeam,
+}: TeamLeaderboardProps) {
   const [sortKey, setSortKey] = useState<SortKey>("avgTotal");
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
 
@@ -106,7 +112,7 @@ export function TeamLeaderboard({ summaries, onSelectTeam }: TeamLeaderboardProp
                   Endgame{renderSortIndicator("avgEndgame")}
                 </button>
               </th>
-              {GAME_CONFIG.fields.map((field) => (
+              {config.fields.map((field) => (
                 <th key={field.id}>
                   <button type="button" className="sort-btn" onClick={() => handleSort(field.id)}>
                     {field.phase.toUpperCase()} {field.label}
@@ -139,7 +145,7 @@ export function TeamLeaderboard({ summaries, onSelectTeam }: TeamLeaderboardProp
                 <td className="mono" style={{ color: "var(--signal-endgame)" }}>
                   {team.avgEndgame.toFixed(1)}
                 </td>
-                {GAME_CONFIG.fields.map((field) => {
+                {config.fields.map((field) => {
                   const stat = team.fieldStats[field.id];
                   if (!stat) return <td key={field.id}>—</td>;
                   if (stat.type === "counter") {

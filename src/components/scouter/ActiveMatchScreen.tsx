@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GAME_CONFIG, getFieldsByPhase } from "../../config/gameConfig";
+import { getFieldsByPhase } from "../../config/gameConfig";
 import type { ScouterAction, ScouterState } from "../../state/scouterReducer";
 import type { FieldPhase } from "../../types/match";
 import { ConfigFieldInput } from "./ConfigFieldInput";
@@ -23,7 +23,7 @@ export function ActiveMatchScreen({ state, dispatch }: ActiveMatchScreenProps) {
     return null;
   }
 
-  const phaseFields = getFieldsByPhase(activeTab, GAME_CONFIG);
+  const phaseFields = getFieldsByPhase(activeTab, state.config);
   const topbarClass =
     draft.alliance === "R" ? "active-topbar active-topbar--red" : "active-topbar active-topbar--blue";
 
@@ -66,14 +66,20 @@ export function ActiveMatchScreen({ state, dispatch }: ActiveMatchScreenProps) {
       </div>
 
       <div className="field-stack" role="tabpanel">
-        {phaseFields.map((field) => (
-          <ConfigFieldInput
-            key={field.id}
-            field={field}
-            value={draft.fields[field.id] ?? field.defaultValue}
-            dispatch={dispatch}
-          />
-        ))}
+        {phaseFields.length === 0 ? (
+          <div className="panel-card" style={{ color: "var(--text-muted)", textAlign: "center" }}>
+            No fields configured for {activeTab.toUpperCase()}.
+          </div>
+        ) : (
+          phaseFields.map((field) => (
+            <ConfigFieldInput
+              key={field.id}
+              field={field}
+              value={draft.fields[field.id] ?? field.defaultValue}
+              dispatch={dispatch}
+            />
+          ))
+        )}
 
         {activeTab === "endgame" && (
           <div className="field-card">

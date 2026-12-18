@@ -1,13 +1,15 @@
 import { GAME_CONFIG } from "../../../config/gameConfig";
-import type { PointWeights } from "../../../types/match";
+import type { GameConfig, PointWeights } from "../../../types/match";
 
 interface PointWeightsEditorProps {
+  config?: GameConfig;
   weights: PointWeights;
   onChangeWeights: (next: PointWeights) => void;
   onResetDefaults: () => void;
 }
 
 export function PointWeightsEditor({
+  config = GAME_CONFIG,
   weights,
   onChangeWeights,
   onResetDefaults,
@@ -42,7 +44,7 @@ export function PointWeightsEditor({
       <summary>Point Weights (Live Scoring Model)</summary>
       <div className="settings-details__body field-stack">
         <div className="weights-grid">
-          {GAME_CONFIG.fields.map((field) => {
+          {config.fields.map((field) => {
             if (field.type === "select") {
               const map =
                 typeof weights[field.id] === "object" && weights[field.id] !== null

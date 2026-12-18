@@ -17,6 +17,11 @@ import type {
  * Active Match UI, QR wire format, conflict diffs, CSV headers, and Live Charts update automatically.
  */
 export const GAME_CONFIG: GameConfig = {
+  id: "2026-rebuilt",
+  name: "2026 REBUILT",
+  year: 2026,
+  description: "Default 2026 REBUILT schema (legacy v1 QR compatible)",
+  isBuiltIn: true,
   schemaVersion: "v1",
   branding: {
     title: "FRC TELEMETRY",
@@ -119,4 +124,21 @@ export function getFieldsByPhase(
   config: GameConfig = GAME_CONFIG,
 ): readonly GameFieldConfig[] {
   return config.fields.filter((field) => field.phase === phase);
+}
+
+/** Return the normalized schema id for storage scoping and display. */
+export function getSchemaId(config: GameConfig = GAME_CONFIG): string {
+  return config.id?.trim() || "default";
+}
+
+/**
+ * Return the wire header string encoded as segment 0 in match QR payloads.
+ * The default 2026-rebuilt schema emits its bare schemaVersion ("v1") for legacy QR compatibility.
+ */
+export function getWireSchemaHeader(config: GameConfig = GAME_CONFIG): string {
+  const id = config.id?.trim();
+  if (!id || id === "2026-rebuilt" || id === "default") {
+    return config.schemaVersion;
+  }
+  return `${id}:${config.schemaVersion}`;
 }

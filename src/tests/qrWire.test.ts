@@ -132,4 +132,37 @@ describe("qrWire protocol", () => {
       "notes",
     ]);
   });
+
+  it("encodes and parses non-default schemas with <schemaId>:<schemaVersion> wire headers", async () => {
+    const { SCHEMA_2025_REEFSCAPE } = await import("../config/schemaRegistry");
+    const rec: MatchRecord = {
+      schemaVersion: "2025-reefscape:v1",
+      matchKey: "2025va_qm5_118",
+      scouterName: "Mia",
+      matchNumber: 5,
+      teamNumber: 118,
+      alliance: "B",
+      fields: {
+        autoLeave: true,
+        autoCoralL4: 2,
+        teleopCoralL4: 4,
+        endgameBarge: "Deep",
+      },
+      notes: "Strong reef cycle",
+      updatedAt: 1700000000000,
+    };
+
+    const wire = serializeMatchToWire(rec, SCHEMA_2025_REEFSCAPE);
+    expect(wire.startsWith("2025-reefscape:v1|2025va_qm5_118|Mia|5|118|B|")).toBe(true);
+
+    const parsed = parseWireToMatch(wire, SCHEMA_2025_REEFSCAPE);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.record.fields.autoLeave).toBe(true);
+      expect(parsed.record.fields.endgameBarge).toBe("Deep");
+    }
+
+    const crossReject = parseWireToMatch(wire, TEST_GAME_CONFIG);
+    expect(crossReject.ok).toBe(false);
+  });
 });

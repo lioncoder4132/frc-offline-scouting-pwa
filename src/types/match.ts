@@ -25,6 +25,11 @@ export interface GameFieldConfig {
 export type PointWeights = Record<string, number | Record<string, number>>;
 
 export interface GameConfig {
+  id?: string;
+  name?: string;
+  year?: number;
+  description?: string;
+  isBuiltIn?: boolean;
   schemaVersion: string;
   branding: AppBranding;
   defaultEventCode: string;
@@ -42,6 +47,7 @@ export interface MatchRecord {
   fields: Record<string, FieldValue>;
   notes: string;
   updatedAt: number;
+  synced?: boolean;
 }
 
 export interface FieldDiff {

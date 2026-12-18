@@ -155,4 +155,61 @@ describe("Scouter and Master UI integration flows", () => {
       window.matchMedia = originalMatchMedia;
     }
   });
+
+  it("supports switching schemas on Pre-Match, animated QR burst playback with pause/resume, and Excel export buttons", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Switch schema to 2025 REEFSCAPE
+    await user.selectOptions(screen.getByLabelText(/Game Schema \/ Year/i), "2025-reefscape");
+    await user.type(screen.getByLabelText(/Scouter Initials/i), "Sam");
+
+    // Scout Match 1
+    await user.type(screen.getByLabelText(/Team #/i), "118");
+    await user.click(screen.getByRole("button", { name: /START MATCH/i }));
+    expect(screen.getByRole("button", { name: /Auto Leave/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /FINISH & QR/i }));
+    expect(screen.getByTestId("qr-wire-string").textContent).toMatch(/^2025-reefscape:v1\|/);
+
+    // Scout Match 2
+    await user.click(screen.getByRole("button", { name: /Next Match/i }));
+    await user.type(screen.getByLabelText(/Team #/i), "254");
+    await user.click(screen.getByRole("button", { name: /START MATCH/i }));
+    await user.click(screen.getByRole("button", { name: /FINISH & QR/i }));
+
+    // Verify 2 unsynced matches in burst queue
+    expect(screen.getByTestId("burst-frame-status")).toHaveTextContent(/Frame 2 \/ 2/i);
+
+    // Step Prev -> Frame 1 / 2
+    await user.click(screen.getByRole("button", { name: /Prev/i }));
+    expect(screen.getByTestId("burst-frame-status")).toHaveTextContent(/Frame 1 \/ 2/i);
+
+    // Play Burst at Fast (0.45s) and verify it advances to Frame 2 / 2, then Pause retains frame
+    await user.click(screen.getByRole("button", { name: /Fast \(0\.45s\)/i }));
+    await user.click(screen.getByRole("button", { name: /Play Burst/i }));
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    expect(screen.getByTestId("burst-frame-status")).toHaveTextContent(/Frame 2 \/ 2/i);
+
+    await user.click(screen.getByRole("button", { name: /Pause Burst/i }));
+    expect(screen.getByTestId("burst-frame-status")).toHaveTextContent(/Frame 2 \/ 2/i);
+
+    // Mark Queue Synced -> Unsynced count becomes 0
+    await user.click(screen.getByRole("button", { name: /Mark Synced/i }));
+    expect(screen.getByRole("tab", { name: /Unsynced \(0\)/i })).toBeInTheDocument();
+
+    // Switch to Master and test cross-schema mismatch + 1-click switch + Excel export buttons
+    await user.click(screen.getByRole("button", { name: /^Master$/i }));
+    await user.click(screen.getByText(/Manual QR Paste \/ JSON Backup Import/i));
+    const pasteInput = screen.getByLabelText(/Paste QR Wire String/i);
+    await user.type(pasteInput, "v1|2027va_qm1_122|Alex|1|122|R|1|2|4|Level2|Legacy");
+    await user.click(screen.getByRole("button", { name: /Import QR String/i }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(/Wrong Game Schema/i);
+    await user.click(screen.getByRole("button", { name: /Switch to 2026 REBUILT/i }));
+    expect(screen.getByRole("status")).toHaveTextContent(/Last Scanned: Match 1 - Team 122 \(Saved!\)/i);
+
+    expect(screen.getByRole("button", { name: /EXPORT EXCEL \(\.XLSX\)/i })).toBeEnabled();
+    await user.click(screen.getByRole("tab", { name: /^Analytics$/i }));
+    expect(screen.getByRole("button", { name: /Export Excel \(\.xlsx\)/i })).toBeEnabled();
+  });
 });

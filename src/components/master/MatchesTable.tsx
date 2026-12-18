@@ -1,22 +1,28 @@
 import { useState } from "react";
 import { GAME_CONFIG } from "../../config/gameConfig";
 import { downloadCsvFile, downloadJsonBackup } from "../../export/csvExport";
+import { downloadXlsxFile } from "../../export/xlsxExport";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import type { MatchRecord } from "../../types/match";
+import type { GameConfig, MatchRecord, PointWeights } from "../../types/match";
 
 interface MatchesTableProps {
   records: MatchRecord[];
+  config?: GameConfig;
+  weights: PointWeights;
   onDeleteRecord: (matchKey: string) => void;
   onClearAll: () => void;
 }
 
 export function MatchesTable({
   records,
+  config = GAME_CONFIG,
+  weights,
   onDeleteRecord,
   onClearAll,
 }: MatchesTableProps) {
   const [search, setSearch] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
   const isCompactMobile = useMediaQuery("(max-width: 719px)");
 
   const query = search.trim().toLowerCase();
@@ -29,6 +35,16 @@ export function MatchesTable({
           r.matchKey.toLowerCase().includes(query),
       )
     : records;
+
+  async function handleExportXlsx() {
+    if (exportingXlsx || records.length === 0) return;
+    setExportingXlsx(true);
+    try {
+      await downloadXlsxFile(records, weights, config, config.defaultEventCode);
+    } finally {
+      setExportingXlsx(false);
+    }
+  }
 
   return (
     <div className="panel-card">
@@ -46,16 +62,24 @@ export function MatchesTable({
           <button
             type="button"
             className="btn btn--primary btn--sm"
-            disabled={records.length === 0}
-            onClick={() => downloadCsvFile(records, GAME_CONFIG.defaultEventCode)}
+            disabled={records.length === 0 || exportingXlsx}
+            onClick={() => void handleExportXlsx()}
           >
-            EXPORT TO CSV
+            {exportingXlsx ? "Building .xlsx..." : "EXPORT EXCEL (.XLSX)"}
           </button>
           <button
             type="button"
             className="btn btn--secondary btn--sm"
             disabled={records.length === 0}
-            onClick={() => downloadJsonBackup(records, GAME_CONFIG.defaultEventCode)}
+            onClick={() => downloadCsvFile(records, config.defaultEventCode, config)}
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={records.length === 0}
+            onClick={() => downloadJsonBackup(records, config.defaultEventCode)}
           >
             Backup JSON
           </button>
@@ -144,7 +168,7 @@ export function MatchesTable({
                 </div>
 
                 <div className="match-card__metrics">
-                  {GAME_CONFIG.fields.map((field) => {
+                  {config.fields.map((field) => {
                     const val = rec.fields[field.id] ?? field.defaultValue;
                     const display =
                       field.type === "boolean" ? (val ? "Yes" : "No") : String(val);
@@ -174,7 +198,7 @@ export function MatchesTable({
                 <th>Team</th>
                 <th>Alliance</th>
                 <th>Scouter</th>
-                {GAME_CONFIG.fields.map((field) => (
+                {config.fields.map((field) => (
                   <th key={field.id}>
                     {field.phase.toUpperCase()} {field.label}
                   </th>
@@ -187,7 +211,7 @@ export function MatchesTable({
               {visibleRecords.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6 + GAME_CONFIG.fields.length}
+                    colSpan={6 + config.fields.length}
                     style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}
                   >
                     {records.length === 0
@@ -212,7 +236,7 @@ export function MatchesTable({
                       </span>
                     </td>
                     <td>{rec.scouterName}</td>
-                    {GAME_CONFIG.fields.map((field) => {
+                    {config.fields.map((field) => {
                       const val = rec.fields[field.id] ?? field.defaultValue;
                       const display =
                         field.type === "boolean" ? (val ? "Yes" : "No") : String(val);
