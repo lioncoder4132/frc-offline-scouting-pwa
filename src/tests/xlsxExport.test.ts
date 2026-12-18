@@ -80,6 +80,13 @@ describe("xlsxExport OOXML workbook builder", () => {
     expect(zip.file("[Content_Types].xml")).not.toBeNull();
     expect(zip.file("docProps/core.xml")).not.toBeNull();
     expect(zip.file("docProps/app.xml")).not.toBeNull();
+
+    const corePropsXml = await zip.file("docProps/core.xml")!.async("string");
+    expect(corePropsXml).toContain("<dc:creator>StratSync</dc:creator>");
+    expect(corePropsXml).toContain("<cp:lastModifiedBy>StratSync</cp:lastModifiedBy>");
+
+    const appPropsXml = await zip.file("docProps/app.xml")!.async("string");
+    expect(appPropsXml).toContain("<Application>StratSync</Application>");
     expect(zip.file("xl/workbook.xml")).not.toBeNull();
     expect(zip.file("xl/styles.xml")).not.toBeNull();
     expect(zip.file("xl/sharedStrings.xml")).not.toBeNull();

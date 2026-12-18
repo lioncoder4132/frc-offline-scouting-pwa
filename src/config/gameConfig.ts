@@ -24,7 +24,7 @@ export const GAME_CONFIG: GameConfig = {
   isBuiltIn: true,
   schemaVersion: "v1",
   branding: {
-    title: "FRC TELEMETRY",
+    title: "StratSync",
     teamLabel: "",
   },
   defaultEventCode: "2027va",

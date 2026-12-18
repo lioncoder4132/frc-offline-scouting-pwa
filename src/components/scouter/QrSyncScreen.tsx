@@ -268,26 +268,6 @@ export function QrSyncScreen({ state, dispatch }: QrSyncScreenProps) {
           </div>
         </div>
 
-        <div className="qr-wire-preview" data-testid="qr-wire-string">
-          {wireString}
-        </div>
-
-        <div className="qr-actions">
-          <button type="button" className="btn btn--secondary" onClick={handleCopy}>
-            {copied ? "Copied!" : "Copy QR String"}
-          </button>
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => {
-              setIsPlaying(false);
-              dispatch({ type: "EDIT_HISTORY_MATCH", matchKey: selectedMatch.matchKey });
-            }}
-          >
-            Edit Match
-          </button>
-        </div>
-
         <button
           type="button"
           className="btn btn--primary btn--xl"
@@ -298,6 +278,31 @@ export function QrSyncScreen({ state, dispatch }: QrSyncScreenProps) {
         >
           Next Match →
         </button>
+
+        <details className="settings-details qr-manual-details">
+          <summary>Manual QR Data &amp; Edit</summary>
+          <div className="settings-details__body field-stack">
+            <div className="qr-wire-preview" data-testid="qr-wire-string">
+              {wireString}
+            </div>
+
+            <div className="qr-actions">
+              <button type="button" className="btn btn--secondary" onClick={handleCopy}>
+                {copied ? "Copied!" : "Copy QR String"}
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => {
+                  setIsPlaying(false);
+                  dispatch({ type: "EDIT_HISTORY_MATCH", matchKey: selectedMatch.matchKey });
+                }}
+              >
+                Edit Match
+              </button>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div className="panel-card">

@@ -83,7 +83,7 @@ export function downloadCsvFile(
   const csv = buildCsvString(records, config);
   // Prepend UTF-8 BOM so Excel opens special characters cleanly offline.
   triggerBrowserDownload(
-    `frc_scouting_${eventLabel}_${buildTimestampSlug()}.csv`,
+    `stratsync_${eventLabel}_${buildTimestampSlug()}.csv`,
     `\uFEFF${csv}`,
     "text/csv;charset=utf-8;",
   );
@@ -98,7 +98,7 @@ export function downloadJsonBackup(
   eventLabel = GAME_CONFIG.defaultEventCode,
 ): void {
   triggerBrowserDownload(
-    `frc_scouting_backup_${eventLabel}_${buildTimestampSlug()}.json`,
+    `stratsync_backup_${eventLabel}_${buildTimestampSlug()}.json`,
     buildJsonBackup(records),
     "application/json;charset=utf-8;",
   );

@@ -332,7 +332,7 @@ export function SchemaManagerModal({
       year: Number.isFinite(parsedYear) ? parsedYear : undefined,
       schemaVersion,
       branding: {
-        title: "FRC TELEMETRY",
+        title: "StratSync",
         teamLabel,
       },
       defaultEventCode,

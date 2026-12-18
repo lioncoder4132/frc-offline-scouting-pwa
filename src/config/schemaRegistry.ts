@@ -18,7 +18,7 @@ export const SCHEMA_2025_REEFSCAPE: GameConfig = {
   isBuiltIn: true,
   schemaVersion: "v1",
   branding: {
-    title: "FRC TELEMETRY",
+    title: "StratSync",
     teamLabel: "",
   },
   defaultEventCode: "2025va",
@@ -147,7 +147,7 @@ export const SCHEMA_2024_CRESCENDO: GameConfig = {
   isBuiltIn: true,
   schemaVersion: "v1",
   branding: {
-    title: "FRC TELEMETRY",
+    title: "StratSync",
     teamLabel: "",
   },
   defaultEventCode: "2024va",
@@ -231,7 +231,7 @@ export const SCHEMA_GENERIC_STARTER: GameConfig = {
   isBuiltIn: true,
   schemaVersion: "v1",
   branding: {
-    title: "FRC TELEMETRY",
+    title: "StratSync",
     teamLabel: "",
   },
   defaultEventCode: "2026off",
@@ -362,7 +362,7 @@ export function validateAndNormalizeSchema(
     raw.branding && typeof raw.branding === "object"
       ? (raw.branding as Record<string, unknown>)
       : {};
-  const brandingTitle = sanitizeSchemaText(rawBranding.title, "FRC TELEMETRY") || "FRC TELEMETRY";
+  const brandingTitle = sanitizeSchemaText(rawBranding.title, "StratSync") || "StratSync";
   const brandingTeamLabel = sanitizeSchemaText(rawBranding.teamLabel);
 
   const defaultEventCode =
@@ -635,7 +635,7 @@ export function downloadSchemaJson(schema: GameConfig): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `frc_schema_${slugifySchemaId(getSchemaId(schema))}.json`;
+  link.download = `stratsync_schema_${slugifySchemaId(getSchemaId(schema))}.json`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

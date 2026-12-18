@@ -17,6 +17,7 @@ vi.mock("../config/gameConfig", async (importOriginal) => {
   };
 });
 
+import { MAX_NOTES_LENGTH } from "../protocol/qrWire";
 import {
   createInitialScouterState,
   persistingScouterReducer,
@@ -152,5 +153,31 @@ describe("scouterReducer & immediate localStorage persistence", () => {
     expect(state.history[0]?.fields.autoFuelInHub).toBe(2);
     // Editing an older match should not increment nextMatchNumber again
     expect(state.prefs.nextMatchNumber).toBe(6);
+  });
+
+  it("clamps match notes to MAX_NOTES_LENGTH (150 chars) on edit and finish", () => {
+    let state = createInitialScouterState();
+    state = persistingScouterReducer(state, {
+      type: "START_MATCH",
+      payload: {
+        scouterName: "Alex M.",
+        matchNumber: 8,
+        teamNumber: 122,
+        alliance: "R",
+        eventCode: "2027va",
+        matchType: "qm",
+      },
+    });
+
+    const longNotes = "a".repeat(220);
+    state = persistingScouterReducer(state, {
+      type: "SET_NOTES",
+      notes: longNotes,
+    });
+
+    expect(state.activeDraft?.notes).toHaveLength(MAX_NOTES_LENGTH);
+
+    state = persistingScouterReducer(state, { type: "FINISH_MATCH" });
+    expect(state.history[0]?.notes).toHaveLength(MAX_NOTES_LENGTH);
   });
 });

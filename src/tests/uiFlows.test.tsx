@@ -27,12 +27,19 @@ describe("Scouter and Master UI integration flows", () => {
     render(<App />);
 
     // Screen A: Pre-Match Setup
-    await user.type(screen.getByLabelText(/Scouter Initials/i), "Alex");
+    const scouterInput = screen.getByLabelText(/Scouter Name/i);
+    await user.type(scouterInput, "Alex");
     const matchInput = screen.getByLabelText(/Match #/i);
     await user.clear(matchInput);
     await user.type(matchInput, "14");
     await user.type(screen.getByLabelText(/Team #/i), "122");
     await user.click(screen.getByRole("button", { name: /RED ALLIANCE/i }));
+
+    // Requires first name + last initial
+    await user.click(screen.getByRole("button", { name: /START MATCH/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/first name and last initial/i);
+
+    await user.type(scouterInput, " M.");
     await user.click(screen.getByRole("button", { name: /START MATCH/i }));
 
     // Screen B: Active Match
@@ -46,13 +53,20 @@ describe("Scouter and Master UI integration flows", () => {
 
     await user.click(screen.getByRole("tab", { name: /Endgame/i }));
     await user.click(screen.getByRole("button", { name: "Level2" }));
-    await user.type(screen.getByLabelText(/Match Notes/i), "Fast|cycle");
+    const notesInput = screen.getByLabelText(/Match Notes/i);
+    expect(notesInput).toHaveAttribute("maxLength", "150");
+    await user.type(notesInput, "Fast|cycle");
+    expect(screen.getByTestId("notes-char-counter")).toHaveTextContent("10 / 150");
 
     await user.click(screen.getByRole("button", { name: /FINISH & QR/i }));
 
     // Screen C: QR Sync
+    const nextMatchBtn = screen.getByRole("button", { name: /Next Match/i });
+    expect(nextMatchBtn).toBeVisible();
+    const manualSummary = screen.getByText(/Manual QR Data & Edit/i);
+    expect(manualSummary.closest("details")).not.toHaveAttribute("open");
     const wireText = screen.getByTestId("qr-wire-string").textContent ?? "";
-    expect(wireText).toBe("v1|2027va_qm14_122|Alex|14|122|R|1|2|1|Level2|Fast cycle");
+    expect(wireText).toBe("v1|2027va_qm14_122|Alex M.|14|122|R|1|2|1|Level2|Fast cycle");
 
     // Switch to Master Mode
     await user.click(screen.getByRole("button", { name: /^Master$/i }));
@@ -162,7 +176,7 @@ describe("Scouter and Master UI integration flows", () => {
 
     // Switch schema to 2025 REEFSCAPE
     await user.selectOptions(screen.getByLabelText(/Game Schema \/ Year/i), "2025-reefscape");
-    await user.type(screen.getByLabelText(/Scouter Initials/i), "Sam");
+    await user.type(screen.getByLabelText(/Scouter Name/i), "Sam R.");
 
     // Scout Match 1
     await user.type(screen.getByLabelText(/Team #/i), "118");

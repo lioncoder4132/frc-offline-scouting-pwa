@@ -10,9 +10,9 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "pwa-192x192.png", "pwa-512x512.png"],
       manifest: {
-        name: "FRC Offline Scouting",
-        short_name: "FRC Scout",
-        description: "Offline-first FRC match scouting PWA with QR code sync",
+        name: "StratSync",
+        short_name: "StratSync",
+        description: "Offline-first FRC match scouting and pit analytics PWA with QR code sync",
         theme_color: "#09090b",
         background_color: "#09090b",
         display: "standalone",

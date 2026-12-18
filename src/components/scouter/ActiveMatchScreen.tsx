@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getFieldsByPhase } from "../../config/gameConfig";
+import { MAX_NOTES_LENGTH } from "../../protocol/qrWire";
 import type { ScouterAction, ScouterState } from "../../state/scouterReducer";
 import type { FieldPhase } from "../../types/match";
 import { ConfigFieldInput } from "./ConfigFieldInput";
@@ -26,6 +27,13 @@ export function ActiveMatchScreen({ state, dispatch }: ActiveMatchScreenProps) {
   const phaseFields = getFieldsByPhase(activeTab, state.config);
   const topbarClass =
     draft.alliance === "R" ? "active-topbar active-topbar--red" : "active-topbar active-topbar--blue";
+  const notesLen = draft.notes.length;
+  const notesCounterClass =
+    notesLen >= MAX_NOTES_LENGTH
+      ? "notes-counter notes-counter--limit"
+      : notesLen >= MAX_NOTES_LENGTH - 25
+        ? "notes-counter notes-counter--warn"
+        : "notes-counter";
 
   return (
     <section className="field-stack" aria-label="Active Match">
@@ -83,13 +91,19 @@ export function ActiveMatchScreen({ state, dispatch }: ActiveMatchScreenProps) {
 
         {activeTab === "endgame" && (
           <div className="field-card">
-            <label className="field-label" htmlFor="match-notes">
-              Match Notes (pipe &quot;|&quot; stripped automatically)
-            </label>
+            <div className="notes-label-row">
+              <label className="field-label" htmlFor="match-notes" style={{ marginBottom: 0 }}>
+                Match Notes (pipe &quot;|&quot; stripped automatically)
+              </label>
+              <span className={`${notesCounterClass} mono`} data-testid="notes-char-counter">
+                {notesLen} / {MAX_NOTES_LENGTH}
+              </span>
+            </div>
             <textarea
               id="match-notes"
               className="notes-input"
               placeholder="Fast cycle time, weak defense..."
+              maxLength={MAX_NOTES_LENGTH}
               value={draft.notes}
               onChange={(e) => dispatch({ type: "SET_NOTES", notes: e.target.value })}
             />

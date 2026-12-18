@@ -5,6 +5,16 @@ import { sanitizeLiveInput } from "../../protocol/qrWire";
 import type { ScouterAction, ScouterState } from "../../state/scouterReducer";
 import type { Alliance, GameConfig, MatchType } from "../../types/match";
 
+const SCOUTER_NAME_PATTERN = /^\p{L}[\p{L}'-]*\s+\p{L}\.?$/u;
+
+export function normalizeScouterName(raw: string): string {
+  return sanitizeLiveInput(raw).trim().replace(/\s+/g, " ");
+}
+
+export function isValidScouterName(raw: string): boolean {
+  return SCOUTER_NAME_PATTERN.test(normalizeScouterName(raw));
+}
+
 interface PreMatchScreenProps {
   state: ScouterState;
   dispatch: (action: ScouterAction) => void;
@@ -47,15 +57,10 @@ export function PreMatchScreen({
       setEventCode(prefs.eventCode);
       setMatchType(prefs.matchType);
     }
-  }, [
-    activeDraft,
-    prefs.scouterName,
-    prefs.nextMatchNumber,
-    prefs.lastAlliance,
-    prefs.eventCode,
-    prefs.matchType,
-    config,
-  ]);
+    // Only reset form fields when draft clears, match advances, or schema switches
+    // so editing name/alliance/event settings never wipes typed Match # or Team #.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDraft, prefs.nextMatchNumber, config]);
 
   function handleNameChange(raw: string) {
     const clean = sanitizeLiveInput(raw);
@@ -70,11 +75,12 @@ export function PreMatchScreen({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const normalizedName = normalizeScouterName(scouterName);
     const parsedMatch = Number.parseInt(matchNumber, 10);
     const parsedTeam = Number.parseInt(teamNumber, 10);
 
-    if (!scouterName.trim()) {
-      setError("Enter scouter initials or name.");
+    if (!isValidScouterName(normalizedName)) {
+      setError("Enter first name and last initial (e.g. Alex M.).");
       return;
     }
     if (!Number.isInteger(parsedMatch) || parsedMatch <= 0) {
@@ -90,7 +96,7 @@ export function PreMatchScreen({
     dispatch({
       type: "START_MATCH",
       payload: {
-        scouterName,
+        scouterName: normalizedName,
         matchNumber: parsedMatch,
         teamNumber: parsedTeam,
         alliance,
@@ -139,15 +145,15 @@ export function PreMatchScreen({
 
       <form onSubmit={handleSubmit} className="field-stack">
         <div>
-          <label className="field-label" htmlFor="scouter-initials">
-            Scouter Initials
+          <label className="field-label" htmlFor="scouter-name">
+            Scouter Name (First + Last Initial)
           </label>
           <input
-            id="scouter-initials"
+            id="scouter-name"
             type="text"
             className="text-input"
-            placeholder="e.g. Alex"
-            maxLength={24}
+            placeholder="e.g. Alex M."
+            maxLength={28}
             value={scouterName}
             onChange={(e) => handleNameChange(e.target.value)}
             autoComplete="off"

@@ -161,6 +161,29 @@
   font-size: 0.9rem;
 }
 
+.notes-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.notes-counter {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.notes-counter--warn {
+  color: var(--signal-warn);
+}
+
+.notes-counter--limit {
+  color: var(--signal-err);
+}
+
 .notes-input {
   min-height: 88px;
   resize: vertical;
@@ -496,7 +519,7 @@
 .qr-card {
   background: #ffffff;
   color: #000000;
-  padding: 24px;
+  padding: 12px;
   border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
@@ -553,6 +576,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
+  width: 100%;
+}
+
+.qr-manual-details {
   width: 100%;
 }
 

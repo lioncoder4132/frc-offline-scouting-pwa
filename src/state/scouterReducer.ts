@@ -4,7 +4,7 @@ import {
   createDefaultFields,
   getWireSchemaHeader,
 } from "../config/gameConfig";
-import { sanitizeLiveInput, sanitizeWireText } from "../protocol/qrWire";
+import { MAX_NOTES_LENGTH, sanitizeLiveInput, sanitizeWireText } from "../protocol/qrWire";
 import {
   type ScouterPrefs,
   type ScouterScreen,
@@ -254,7 +254,7 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
 
     case "SET_NOTES": {
       if (!state.activeDraft) return state;
-      const sanitized = sanitizeLiveInput(action.notes);
+      const sanitized = sanitizeLiveInput(action.notes).slice(0, MAX_NOTES_LENGTH);
       if (sanitized === state.activeDraft.notes) return state;
       return {
         ...state,
@@ -305,7 +305,7 @@ export function scouterReducer(state: ScouterState, action: ScouterAction): Scou
         ...state.activeDraft,
         schemaVersion: getWireSchemaHeader(state.config),
         scouterName: sanitizeWireText(state.activeDraft.scouterName) || "Anon",
-        notes: sanitizeWireText(state.activeDraft.notes),
+        notes: sanitizeWireText(state.activeDraft.notes).slice(0, MAX_NOTES_LENGTH),
         updatedAt: Date.now(),
         synced: false,
       };

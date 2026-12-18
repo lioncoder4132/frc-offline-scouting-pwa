@@ -1,4 +1,4 @@
-name: Deploy Offline Scouting PWA to GitHub Pages
+name: Deploy StratSync PWA to GitHub Pages
 
 on:
   push:

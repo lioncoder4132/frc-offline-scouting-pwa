@@ -9,6 +9,8 @@ import type {
   ParseResult,
 } from "../types/match";
 
+export const MAX_NOTES_LENGTH = 150;
+
 /**
  * Strip pipe delimiters and line breaks while preserving spaces as the user types.
  */

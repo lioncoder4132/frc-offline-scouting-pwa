@@ -7,7 +7,7 @@ import type { GameConfig } from "../../types/match";
 export const TEST_GAME_CONFIG: GameConfig = {
   schemaVersion: "v1",
   branding: {
-    title: "FRC TELEMETRY",
+    title: "StratSync",
     teamLabel: "",
   },
   defaultEventCode: "2027va",
