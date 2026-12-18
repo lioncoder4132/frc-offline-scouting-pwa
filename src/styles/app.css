@@ -734,6 +734,17 @@
   margin-top: 10px;
 }
 
+.scanner-controls .btn {
+  flex: 1 1 auto;
+}
+
+.scanner-camera-select {
+  flex: 1 1 180px;
+  min-width: 180px;
+  min-height: 48px;
+  text-overflow: ellipsis;
+}
+
 .status-banner {
   padding: 10px 12px;
   border-radius: var(--radius-md);

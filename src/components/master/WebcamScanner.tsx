@@ -178,8 +178,7 @@ export function WebcamScanner({
         {devices.length > 1 && (
           <select
             aria-label="Select webcam"
-            className="select-input"
-            style={{ flex: 1, minHeight: 48 }}
+            className="select-input scanner-camera-select"
             value={selectedDeviceId}
             onChange={(e) => setSelectedDeviceId(e.target.value)}
           >
